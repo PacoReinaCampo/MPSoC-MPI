@@ -9,14 +9,14 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              Peripheral for MPSoC                                             ##
+##              Peripheral-MPI for MPSoC                                         ##
 ##              Multi-Processor System on Chip                                   ##
 ##                                                                               ##
 ###################################################################################
 
 ###################################################################################
 ##                                                                               ##
-## Copyright (c) 2015-2016 by the author(s)                                      ##
+## Copyright (c) 2022-2025 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
 ## of this software and associated documentation files (the "Software"), to deal ##
@@ -42,10 +42,12 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../validation/types/application/peripheral/axi4/peripheral_types_design.vhd
-../../../../../../../validation/types/application/peripheral/axi4/peripheral_types_design_pkg.vhd
-
-../../../../../../../validation/types/library/peripheral/axi4/peripheral_types_model.vhd
-../../../../../../../validation/types/library/peripheral/axi4/peripheral_types_model_pkg.vhd
-
-../../../../../../../validation/types/library/peripheral/axi4/peripheral_types_testbench.vhd
+../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/axi4/peripheral_axi4_pkg.vhd
+../../../../../../../rtl/vhdl/code/core/peripheral_noc_buffer.vhd
+../../../../../../../rtl/vhdl/code/core/peripheral_mpi_buffer_endpoint.vhd
+../../../../../../../rtl/vhdl/code/core/peripheral_mpi_buffer.vhd
+../../../../../../../rtl/vhdl/code/peripheral/axi4/peripheral_mpi_axi4.vhd
+../../../../../../../validation/types/application/peripheral/axi4/peripheral_design.vhd
+../../../../../../../validation/types/library/peripheral/axi4/peripheral_model.vhd
+../../../../../../../validation/types/library/peripheral/axi4/peripheral_testbench.vhd

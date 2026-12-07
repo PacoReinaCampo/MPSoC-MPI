@@ -9,14 +9,14 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              Peripheral for MPSoC                                             ##
+##              Peripheral-MPI for MPSoC                                         ##
 ##              Multi-Processor System on Chip                                   ##
 ##                                                                               ##
 ###################################################################################
 
 ###################################################################################
 ##                                                                               ##
-## Copyright (c) 2015-2016 by the author(s)                                      ##
+## Copyright (c) 2022-2025 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
 ## of this software and associated documentation files (the "Software"), to deal ##
@@ -42,10 +42,12 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../validation/osvvm/application/peripheral/tl/peripheral_osvvm_design.vhd
-../../../../../../../validation/osvvm/application/peripheral/tl/peripheral_osvvm_design_pkg.vhd
-
-../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_osvvm_model.vhd
-../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_osvvm_model_pkg.vhd
-
-../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_osvvm_testbench.vhd
+../../../../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd
+../../../../../../../rtl/vhdl/code/pkg/peripheral/tl/peripheral_tl_pkg.vhd
+../../../../../../../rtl/vhdl/code/core/peripheral_noc_buffer.vhd
+../../../../../../../rtl/vhdl/code/core/peripheral_mpi_buffer_endpoint.vhd
+../../../../../../../rtl/vhdl/code/core/peripheral_mpi_buffer.vhd
+../../../../../../../rtl/vhdl/code/peripheral/tl/peripheral_mpi_tl.vhd
+../../../../../../../validation/osvvm/application/peripheral/tl/peripheral_design.vhd
+../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_model.vhd
+../../../../../../../validation/osvvm/library/peripheral/tl/peripheral_testbench.vhd

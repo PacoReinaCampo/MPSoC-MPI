@@ -1,53 +1,45 @@
 library
 ├── bfm
 │   ├── ahb4
-│   │   ├── peripheral_osvvm_model_pkg.vhd
-│   │   ├── peripheral_osvvm_model.vhd
-│   │   └── peripheral_osvvm_testbench.vhd
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
 │   ├── apb4
-│   │   ├── peripheral_osvvm_model_pkg.vhd
-│   │   ├── peripheral_osvvm_model.vhd
-│   │   └── peripheral_osvvm_testbench.vhd
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
 │   ├── axi4
-│   │   ├── peripheral_osvvm_model_pkg.vhd
-│   │   ├── peripheral_osvvm_model.vhd
-│   │   └── peripheral_osvvm_testbench.vhd
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
 │   ├── bb
-│   │   ├── peripheral_osvvm_model_pkg.vhd
-│   │   ├── peripheral_osvvm_model.vhd
-│   │   └── peripheral_osvvm_testbench.vhd
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
 │   ├── tl
-│   │   ├── peripheral_osvvm_model_pkg.vhd
-│   │   ├── peripheral_osvvm_model.vhd
-│   │   └── peripheral_osvvm_testbench.vhd
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
 │   └── wb
-│       ├── peripheral_osvvm_model_pkg.vhd
-│       ├── peripheral_osvvm_model.vhd
-│       └── peripheral_osvvm_testbench.vhd
+│       ├── peripheral_model.vhd
+│       └── peripheral_testbench.vhd
+├── core
+│   ├── peripheral_mpi_core_testbench.vhd
+│   ├── peripheral_mpi_coverage_pkg.vhd
+│   └── peripheral_mpi_vector_pkg.vhd
 └── peripheral
     ├── ahb4
-    │   ├── peripheral_osvvm_model_pkg.vhd
-    │   ├── peripheral_osvvm_model.vhd
-    │   └── peripheral_osvvm_testbench.vhd
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
     ├── apb4
-    │   ├── peripheral_osvvm_model_pkg.vhd
-    │   ├── peripheral_osvvm_model.vhd
-    │   └── peripheral_osvvm_testbench.vhd
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
     ├── axi4
-    │   ├── peripheral_osvvm_model_pkg.vhd
-    │   ├── peripheral_osvvm_model.vhd
-    │   └── peripheral_osvvm_testbench.vhd
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
     ├── bb
-    │   ├── peripheral_osvvm_model_pkg.vhd
-    │   ├── peripheral_osvvm_model.vhd
-    │   └── peripheral_osvvm_testbench.vhd
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
     ├── tl
-    │   ├── peripheral_osvvm_model_pkg.vhd
-    │   ├── peripheral_osvvm_model.vhd
-    │   └── peripheral_osvvm_testbench.vhd
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
     └── wb
-        ├── peripheral_osvvm_model_pkg.vhd
-        ├── peripheral_osvvm_model.vhd
-        └── peripheral_osvvm_testbench.vhd
+        ├── peripheral_model.vhd
+        └── peripheral_testbench.vhd
 
-14 directories, 36 files
+15 directories, 27 files

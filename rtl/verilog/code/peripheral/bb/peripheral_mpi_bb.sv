@@ -11,7 +11,7 @@
 //                                                                            //
 //              Peripheral-MPI for MPSoC                                      //
 //              Message Passing Interface for MPSoC                           //
-//              BackBone Bus Interface                                       //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -63,6 +63,8 @@ module peripheral_mpi_bb #(
   input         bb_we_i,
 
   output [31:0] bb_dout_o,
+  output        bb_ack_o,
+  output        bb_err_o,
 
   output irq
 );
@@ -92,7 +94,6 @@ module peripheral_mpi_bb #(
   assign bus_we      = bb_we_i;
 
   assign bb_dout_o   = bus_data_out;
-
   assign bb_ack_o    = bus_ack;
   assign bb_err_o    = bus_err;
 

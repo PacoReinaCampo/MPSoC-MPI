@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              UVM PERIPHERAL Design Wrapper                                 //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,68 +38,62 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-module peripheral_design (
-  input             PCLK,
-  input             PRESETn,
-  input      [31:0] PADDR,
-  input             PWRITE,
-  input             PSEL,
-  input             PENABLE,
-  input      [31:0] PWDATA,
-  output reg [31:0] PRDATA,
-  output reg        PREADY,
-  output            PSLVERR
+import peripheral_apb4_pkg::*;
+
+module peripheral_design #(
+  parameter NOC_FLIT_WIDTH = 32,
+  parameter SIZE           = 16,
+  parameter N              = 1
+) (
+  input  logic        clk,
+  input  logic        rst,
+  input  logic        apb4_psel_i,
+  input  logic        apb4_penable_i,
+  input  logic [31:0] apb4_paddr_i,
+  input  logic        apb4_pwrite_i,
+  input  logic [31:0] apb4_pwdata_i,
+  input  logic [ 3:0] apb4_pstrb_i,
+  input  logic [ 2:0] apb4_pprot_i,
+  output logic [31:0] apb4_prdata_o,
+  output logic        apb4_pready_o,
+  output logic        apb4_pslverr_o,
+  output logic        irq
 );
 
-  localparam IDLE     = 2'b00;
-  localparam W_ENABLE = 2'b01;
-  localparam R_ENABLE = 2'b10;
+  logic [N*NOC_FLIT_WIDTH-1:0] noc_loop_flit;
+  logic [N               -1:0] noc_loop_last;
+  logic [N               -1:0] noc_loop_valid;
+  logic [N               -1:0] noc_loop_ready;
 
-  // Internal Signals
-  reg [31:0] memory [0:128];
+  peripheral_mpi_apb4 #(
+    .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
+    .SIZE          (SIZE),
+    .N             (N)
+  ) dut (
+    .clk(clk),
+    .rst(rst),
 
-  reg [ 1:0] state;
+    .noc_out_flit (noc_loop_flit),
+    .noc_out_last (noc_loop_last),
+    .noc_out_valid(noc_loop_valid),
+    .noc_out_ready(noc_loop_ready),
 
-  assign PSLVERR = 1'b0;
+    .noc_in_flit (noc_loop_flit),
+    .noc_in_last (noc_loop_last),
+    .noc_in_valid(noc_loop_valid),
+    .noc_in_ready(noc_loop_ready),
 
-  always @(posedge PRESETn or posedge PCLK) begin
-    if (PRESETn == 0) begin
-      state  <= IDLE;
-      PRDATA <= 0;
-      PREADY <= 0;
-    end else begin
-      case (state)
-        IDLE: begin
-          if (PSEL & PENABLE) begin
-            if (PWRITE) begin
-              state <= W_ENABLE;
-            end else begin
-              state <= R_ENABLE;
-            end
-          end
+    .apb4_psel_i   (apb4_psel_i),
+    .apb4_penable_i(apb4_penable_i),
+    .apb4_paddr_i  (apb4_paddr_i),
+    .apb4_pwrite_i (apb4_pwrite_i),
+    .apb4_pwdata_i (apb4_pwdata_i),
+    .apb4_pstrb_i  (apb4_pstrb_i),
+    .apb4_pprot_i  (apb4_pprot_i),
+    .apb4_prdata_o (apb4_prdata_o),
+    .apb4_pready_o (apb4_pready_o),
+    .apb4_pslverr_o(apb4_pslverr_o),
 
-          PRDATA <= 0;
-        end
-        W_ENABLE: begin
-          if (PSEL & PENABLE && PWRITE) begin
-            memory[PADDR] <= PWDATA;
-            PREADY        <= 1;
-          end
-
-          state <= IDLE;
-        end
-        R_ENABLE: begin
-          if (PSEL & PENABLE && !PWRITE) begin
-            PRDATA <= memory[PADDR];
-            PREADY <= 1;
-          end
-
-          state <= IDLE;
-        end
-        default: begin
-          state <= IDLE;
-        end
-      endcase
-    end
-  end
-endmodule  // peripheral_design
+    .irq(irq)
+  );
+endmodule

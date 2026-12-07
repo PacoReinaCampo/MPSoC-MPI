@@ -1,0 +1,33 @@
+application
+├── bfm
+│   ├── ahb4
+│   │   └── peripheral_design.vhd
+│   ├── apb4
+│   │   └── peripheral_design.vhd
+│   ├── axi4
+│   │   └── peripheral_design.vhd
+│   ├── bb
+│   │   └── peripheral_design.vhd
+│   ├── tl
+│   │   └── peripheral_design.vhd
+│   └── wb
+│       └── peripheral_design.vhd
+├── core
+│   ├── peripheral_mpi_core_design.vhd
+│   ├── peripheral_mpi_core_dut.sv
+│   └── peripheral_mpi_core_dut.vhd
+└── peripheral
+    ├── ahb4
+    │   └── peripheral_design.vhd
+    ├── apb4
+    │   └── peripheral_design.vhd
+    ├── axi4
+    │   └── peripheral_design.vhd
+    ├── bb
+    │   └── peripheral_design.vhd
+    ├── tl
+    │   └── peripheral_design.vhd
+    └── wb
+        └── peripheral_design.vhd
+
+15 directories, 15 files

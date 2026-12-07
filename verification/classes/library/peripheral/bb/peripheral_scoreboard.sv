@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              Classes PERIPHERAL Scoreboard                                 //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,31 +39,20 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_scoreboard;
-  int compare_cnt;
+  mailbox #(peripheral_transaction) mon2scb;
 
-  mailbox monitor_to_scoreboard;
-
-  // Constructor
-  function new(mailbox monitor_to_scoreboard);
-    this.monitor_to_scoreboard = monitor_to_scoreboard;
+  function new(mailbox #(peripheral_transaction) mon2scb);
+    this.mon2scb = mon2scb;
   endfunction
 
-  task run;
-    forever begin
-      // Transaction method instantiation
-      peripheral_transaction transaction;
-
-      // Create transaction method
-      transaction = new();
-
-      monitor_to_scoreboard.get(transaction);
-
-      if (transaction.rdata !== transaction.wrdata) begin
-        $display("Dis-Matched: Read = 0x%04x; Expected = 0x%04x", transaction.rdata, transaction.wrdata);
-      end else begin
-        $display("Matched: Read = 0x%04x; Expected = 0x%04x", transaction.rdata, transaction.wrdata);
-      end
-      compare_cnt++;
+  task run(int count);
+    peripheral_transaction tr;
+    for (int i = 0; i < count; i++) begin
+      mon2scb.get(tr);
+      if (tr.err !== tr.exp_err)
+        $fatal(1, "Classes MPI BB err mismatch at %h: got %b expected %b", tr.addr, tr.err, tr.exp_err);
+      if (!tr.we && !tr.exp_err && (tr.rdata !== tr.exp_data))
+        $fatal(1, "Classes MPI BB rdata mismatch at %h: got %h expected %h", tr.addr, tr.rdata, tr.exp_data);
     end
   endtask
 endclass

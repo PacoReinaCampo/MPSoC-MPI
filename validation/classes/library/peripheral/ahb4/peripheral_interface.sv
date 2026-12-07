@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              Classes PERIPHERAL Interface                                  //
+//              AMBA4 AHB-Lite Bus Interface                                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,59 +39,74 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 interface peripheral_design_if (
-  input logic aclk
+  input logic clk
 );
+  logic        rst;
+  logic        ahb4_hsel_i;
+  logic [31:0] ahb4_haddr_i;
+  logic [31:0] ahb4_hwdata_i;
+  logic        ahb4_hwrite_i;
+  logic [ 2:0] ahb4_hsize_i;
+  logic [ 2:0] ahb4_hburst_i;
+  logic [ 3:0] ahb4_hprot_i;
+  logic [ 1:0] ahb4_htrans_i;
+  logic        ahb4_hmastlock_i;
+  logic [31:0] ahb4_hrdata_o;
+  logic        ahb4_hready_o;
+  logic        ahb4_hresp_o;
+  logic        irq;
 
-  // Global Signals
-  logic        aresetn; // Active LOW
+  task automatic reset_bus;
+    rst              = 1'b1;
+    ahb4_hsel_i      = 1'b0;
+    ahb4_haddr_i     = 32'h0;
+    ahb4_hwdata_i    = 32'h0;
+    ahb4_hwrite_i    = 1'b0;
+    ahb4_hsize_i     = HSIZE_WORD;
+    ahb4_hburst_i    = HBURST_SINGLE;
+    ahb4_hprot_i     = HPROT_DATA;
+    ahb4_htrans_i    = HTRANS_IDLE;
+    ahb4_hmastlock_i = 1'b0;
+    repeat (3) @(negedge clk);
+    rst = 1'b0;
+    @(negedge clk);
+  endtask
 
-  // Write Address Channel
-  logic [ 3:0] awid;     // Address Write ID
-  logic [31:0] awadr;    // Write Address
-  logic [ 3:0] awlen;    // Burst Length
-  logic [ 2:0] awsize;   // Burst Size
-  logic [ 1:0] awburst;  // Burst Type
-  logic [ 1:0] awlock;   // Lock Type
-  logic [ 3:0] awcache;  // Cache Type
-  logic [ 2:0] awprot;   // Protection Type
-  logic        awvalid;  // Write Address Valid
-  logic        awready;  // Write Address Ready
+  task automatic bus_xfer(
+    input  logic        we,
+    input  logic [31:0] addr,
+    input  logic [31:0] wdata,
+    output logic [31:0] rdata,
+    output logic        err
+  );
+    // Address phase
+    @(negedge clk);
+    ahb4_hsel_i   = 1'b1;
+    ahb4_haddr_i  = addr;
+    ahb4_hwrite_i = we;
+    ahb4_htrans_i = HTRANS_NONSEQ;
+    @(posedge clk);
+    // Data phase
+    @(negedge clk);
+    ahb4_hsel_i   = 1'b0;
+    ahb4_htrans_i = HTRANS_IDLE;
+    ahb4_hwdata_i = wdata;
+    #1;
+    if (ahb4_hresp_o) begin
+      err   = 1'b1;
+      rdata = 32'h0;
+      @(posedge clk);
+      @(posedge clk);
+    end else begin
+      while (!ahb4_hready_o) @(posedge clk);
+      #1;
+      err   = ahb4_hresp_o;
+      rdata = ahb4_hrdata_o;
+      @(posedge clk);
+    end
+  endtask
 
-  // Write Data Channel
-  logic [ 3:0] wid;     // Write ID
-  logic [31:0] wrdata;  // Write Data
-  logic [ 3:0] wstrb;   // Write Strobes
-  logic        wlast;   // Write Last
-  logic        wvalid;  // Write Valid
-  logic        wready;  // Write Ready
-
-  // Write Response CHannel
-  logic [3:0] bid;     // Response ID
-  logic [1:0] bresp;   // Write Response
-  logic       bvalid;  // Write Response Valid
-  logic       bready;  // Response Ready
-
-  // Read Address Channel
-  logic [ 3:0] arid;     // Read Address ID
-  logic [31:0] araddr;   // Read Address
-  logic [ 3:0] arlen;    // Burst Length
-  logic [ 2:0] arsize;   // Burst Size
-  logic [ 1:0] arlock;   // Lock Type
-  logic [ 3:0] arcache;  // Cache Type
-  logic [ 2:0] arprot;   // Protection Type
-  logic        arvalid;  // Read Address Valid
-  logic        arready;  // Read Address Ready
-
-  // Read Data Channel
-  logic [ 3:0] rid;     // Read ID
-  logic [31:0] rdata;   // Read Data
-  logic [ 1:0] rresp;   // Read Response
-  logic        rlast;   // Read Last
-  logic        rvalid;  // Read Valid
-  logic        rready;  // Read Ready
-
-  // clocking driver_cb @(posedge CLK);
-  //   default input #1 output #1;
-  // endclocking
-
+  task automatic wait_cycles(input int n);
+    repeat (n) @(posedge clk);
+  endtask
 endinterface

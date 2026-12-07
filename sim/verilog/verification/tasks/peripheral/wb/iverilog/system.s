@@ -9,14 +9,14 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              Peripheral for MPSoC                                             ##
+##              Peripheral-MPI for MPSoC                                         ##
 ##              Multi-Processor System on Chip                                   ##
 ##                                                                               ##
 ###################################################################################
 
 ###################################################################################
 ##                                                                               ##
-## Copyright (c) 2015-2016 by the author(s)                                      ##
+## Copyright (c) 2022-2025 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
 ## of this software and associated documentation files (the "Software"), to deal ##
@@ -42,17 +42,11 @@
 ##                                                                               ##
 ###################################################################################
 
++incdir+../../../../../../../verification/tasks/library/peripheral/wb
 ../../../../../../../rtl/verilog/code/pkg/peripheral/wb/peripheral_wb_pkg.sv
-
-../../../../../../../verification/tasks/library/peripheral/wb/bus/peripheral_bfm_master_wb.sv
-../../../../../../../verification/tasks/library/peripheral/wb/bus/peripheral_bfm_memory_wb.sv
-../../../../../../../verification/tasks/library/peripheral/wb/bus/peripheral_bfm_slave_wb.sv
-../../../../../../../verification/tasks/library/peripheral/wb/bus/peripheral_bfm_transactor_wb.sv
-../../../../../../../verification/tasks/library/peripheral/wb/main/peripheral_tap_generator.sv
-../../../../../../../verification/tasks/library/peripheral/wb/main/peripheral_utils_testbench.sv
-../../../../../../../verification/tasks/library/peripheral/wb/main/peripheral_mpi_testbench.sv
-
-../../../../../../../rtl/verilog/code/core/peripheral_mpi_buffer.sv
-../../../../../../../rtl/verilog/code/core/peripheral_mpi_buffer_endpoint.sv
 ../../../../../../../rtl/verilog/code/core/peripheral_noc_buffer.sv
+../../../../../../../rtl/verilog/code/core/peripheral_mpi_buffer_endpoint.sv
+../../../../../../../rtl/verilog/code/core/peripheral_mpi_buffer.sv
 ../../../../../../../rtl/verilog/code/peripheral/wb/peripheral_mpi_wb.sv
+../../../../../../../verification/tasks/application/peripheral/wb/peripheral_design.sv
+../../../../../../../verification/tasks/library/peripheral/wb/peripheral_testbench.sv

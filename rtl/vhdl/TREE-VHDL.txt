@@ -1,7 +1,27 @@
 code
+├── bfm
+│   ├── ahb4
+│   │   ├── peripheral_bfm_master_ahb4.vhd
+│   │   └── peripheral_bfm_slave_ahb4.vhd
+│   ├── apb4
+│   │   ├── peripheral_bfm_master_apb4.vhd
+│   │   └── peripheral_bfm_slave_apb4.vhd
+│   ├── axi4
+│   │   ├── peripheral_bfm_master_axi4.vhd
+│   │   └── peripheral_bfm_slave_axi4.vhd
+│   ├── bb
+│   │   ├── peripheral_bfm_master_bb.vhd
+│   │   └── peripheral_bfm_slave_bb.vhd
+│   ├── tl
+│   │   ├── peripheral_bfm_master_tl.vhd
+│   │   └── peripheral_bfm_slave_tl.vhd
+│   └── wb
+│       ├── peripheral_bfm_master_wb.vhd
+│       └── peripheral_bfm_slave_wb.vhd
 ├── core
-│   ├── peripheral_mpi.vhd
-│   └── peripheral_packet_buffer.vhd
+│   ├── peripheral_mpi_buffer_endpoint.vhd
+│   ├── peripheral_mpi_buffer.vhd
+│   └── peripheral_noc_buffer.vhd
 ├── peripheral
 │   ├── ahb4
 │   │   └── peripheral_mpi_ahb4.vhd
@@ -32,4 +52,4 @@ code
         └── wb
             └── peripheral_wb_pkg.vhd
 
-17 directories, 15 files
+24 directories, 28 files

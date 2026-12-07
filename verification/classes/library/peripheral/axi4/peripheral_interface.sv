@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              Classes PERIPHERAL Interface                                  //
+//              AMBA4 AXI4-Lite Bus Interface                                 //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,59 +39,89 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 interface peripheral_design_if (
-  input logic aclk
+  input logic clk
 );
+  logic        rst;
+  logic [31:0] axi4_awaddr_i;
+  logic [ 2:0] axi4_awprot_i;
+  logic        axi4_awvalid_i;
+  logic        axi4_awready_o;
+  logic [31:0] axi4_wdata_i;
+  logic [ 3:0] axi4_wstrb_i;
+  logic        axi4_wvalid_i;
+  logic        axi4_wready_o;
+  logic [ 1:0] axi4_bresp_o;
+  logic        axi4_bvalid_o;
+  logic        axi4_bready_i;
+  logic [31:0] axi4_araddr_i;
+  logic [ 2:0] axi4_arprot_i;
+  logic        axi4_arvalid_i;
+  logic        axi4_arready_o;
+  logic [31:0] axi4_rdata_o;
+  logic [ 1:0] axi4_rresp_o;
+  logic        axi4_rvalid_o;
+  logic        axi4_rready_i;
+  logic        irq;
 
-  // Global Signals
-  logic        aresetn; // Active LOW
+  task automatic reset_bus;
+    rst            = 1'b1;
+    axi4_awaddr_i  = 32'h0;
+    axi4_awprot_i  = 3'b000;
+    axi4_awvalid_i = 1'b0;
+    axi4_wdata_i   = 32'h0;
+    axi4_wstrb_i   = 4'hF;
+    axi4_wvalid_i  = 1'b0;
+    axi4_bready_i  = 1'b1;
+    axi4_araddr_i  = 32'h0;
+    axi4_arprot_i  = 3'b000;
+    axi4_arvalid_i = 1'b0;
+    axi4_rready_i  = 1'b1;
+    repeat (3) @(negedge clk);
+    rst = 1'b0;
+    @(negedge clk);
+  endtask
 
-  // Write Address Channel
-  logic [ 3:0] awid;     // Address Write ID
-  logic [31:0] awadr;    // Write Address
-  logic [ 3:0] awlen;    // Burst Length
-  logic [ 2:0] awsize;   // Burst Size
-  logic [ 1:0] awburst;  // Burst Type
-  logic [ 1:0] awlock;   // Lock Type
-  logic [ 3:0] awcache;  // Cache Type
-  logic [ 2:0] awprot;   // Protection Type
-  logic        awvalid;  // Write Address Valid
-  logic        awready;  // Write Address Ready
+  task automatic bus_xfer(
+    input  logic        we,
+    input  logic [31:0] addr,
+    input  logic [31:0] wdata,
+    output logic [31:0] rdata,
+    output logic        err
+  );
+    if (we) begin
+      @(negedge clk);
+      axi4_awaddr_i  = addr;
+      axi4_awvalid_i = 1'b1;
+      axi4_wdata_i   = wdata;
+      axi4_wstrb_i   = 4'hF;
+      axi4_wvalid_i  = 1'b1;
+      axi4_bready_i  = 1'b1;
+      @(posedge clk);
+      @(negedge clk);
+      axi4_awvalid_i = 1'b0;
+      axi4_wvalid_i  = 1'b0;
+      while (!axi4_bvalid_o) @(posedge clk);
+      #1;
+      err   = (axi4_bresp_o != AXI_RESPONSE_OKAY);
+      rdata = 32'h0;
+      @(posedge clk);
+    end else begin
+      @(negedge clk);
+      axi4_araddr_i  = addr;
+      axi4_arvalid_i = 1'b1;
+      axi4_rready_i  = 1'b1;
+      @(posedge clk);
+      @(negedge clk);
+      axi4_arvalid_i = 1'b0;
+      while (!axi4_rvalid_o) @(posedge clk);
+      #1;
+      err   = (axi4_rresp_o != AXI_RESPONSE_OKAY);
+      rdata = axi4_rdata_o;
+      @(posedge clk);
+    end
+  endtask
 
-  // Write Data Channel
-  logic [ 3:0] wid;     // Write ID
-  logic [31:0] wrdata;  // Write Data
-  logic [ 3:0] wstrb;   // Write Strobes
-  logic        wlast;   // Write Last
-  logic        wvalid;  // Write Valid
-  logic        wready;  // Write Ready
-
-  // Write Response CHannel
-  logic [3:0] bid;     // Response ID
-  logic [1:0] bresp;   // Write Response
-  logic       bvalid;  // Write Response Valid
-  logic       bready;  // Response Ready
-
-  // Read Address Channel
-  logic [ 3:0] arid;     // Read Address ID
-  logic [31:0] araddr;   // Read Address
-  logic [ 3:0] arlen;    // Burst Length
-  logic [ 2:0] arsize;   // Burst Size
-  logic [ 1:0] arlock;   // Lock Type
-  logic [ 3:0] arcache;  // Cache Type
-  logic [ 2:0] arprot;   // Protection Type
-  logic        arvalid;  // Read Address Valid
-  logic        arready;  // Read Address Ready
-
-  // Read Data Channel
-  logic [ 3:0] rid;     // Read ID
-  logic [31:0] rdata;   // Read Data
-  logic [ 1:0] rresp;   // Read Response
-  logic        rlast;   // Read Last
-  logic        rvalid;  // Read Valid
-  logic        rready;  // Read Ready
-
-  // clocking driver_cb @(posedge CLK);
-  //   default input #1 output #1;
-  // endclocking
-
+  task automatic wait_cycles(input int n);
+    repeat (n) @(posedge clk);
+  endtask
 endinterface

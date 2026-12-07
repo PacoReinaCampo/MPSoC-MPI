@@ -60,19 +60,19 @@ module peripheral_mpi_ahb4 #(
   input  [N               -1:0] noc_in_valid,
   output [N               -1:0] noc_in_ready,
 
-  input                         ahb4_hsel_i,
-  input  [PLEN            -1:0] ahb4_haddr_i,
-  input  [XLEN            -1:0] ahb4_hwdata_i,
-  input                         ahb4_hwrite_i,
-  input  [                 2:0] ahb4_hsize_i,
-  input  [                 2:0] ahb4_hburst_i,
-  input  [                 3:0] ahb4_hprot_i,
-  input  [                 1:0] ahb4_htrans_i,
-  input                         ahb4_hmastlock_i,
+  input             ahb4_hsel_i,
+  input  [PLEN-1:0] ahb4_haddr_i,
+  input  [XLEN-1:0] ahb4_hwdata_i,
+  input             ahb4_hwrite_i,
+  input  [     2:0] ahb4_hsize_i,
+  input  [     2:0] ahb4_hburst_i,
+  input  [     3:0] ahb4_hprot_i,
+  input  [     1:0] ahb4_htrans_i,
+  input             ahb4_hmastlock_i,
 
-  output [XLEN            -1:0] ahb4_hrdata_o,
-  output                        ahb4_hready_o,
-  output                        ahb4_hresp_o,
+  output [XLEN-1:0] ahb4_hrdata_o,
+  output            ahb4_hready_o,
+  output            ahb4_hresp_o,
 
   output irq
 );
@@ -80,6 +80,12 @@ module peripheral_mpi_ahb4 #(
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
+
+  // AHB-Lite address phase pipeline registers
+  reg        ahb_valid;
+  reg [31:0] ahb_addr;
+  reg        ahb_write;
+  reg        ahb_err_cycle;
 
   // Bus side (generic)
   wire [31:0] bus_addr;
@@ -94,12 +100,41 @@ module peripheral_mpi_ahb4 #(
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  assign bus_addr      = ahb4_haddr_i;
-  assign bus_we        = ahb4_hwrite_i;
-  assign bus_en        = ahb4_hmastlock_i & ahb4_hsel_i;
-  assign bus_data_in   = ahb4_hwdata_i;
+  // AHB-Lite two-phase (address/data) slave protocol with 2-cycle ERROR response
+  always @(posedge clk) begin
+    if (rst) begin
+      ahb_valid     <= 1'b0;
+      ahb_addr      <= 32'h0;
+      ahb_write     <= 1'b0;
+      ahb_err_cycle <= 1'b0;
+    end else begin
+      if (ahb_err_cycle) begin
+        ahb_err_cycle <= 1'b0;
+        ahb_valid     <= ahb4_hsel_i & ahb4_htrans_i[1];
+        if (ahb4_hsel_i & ahb4_htrans_i[1]) begin
+          ahb_addr  <= ahb4_haddr_i[31:0];
+          ahb_write <= ahb4_hwrite_i;
+        end
+      end else if (ahb_valid & bus_err) begin
+        ahb_err_cycle <= 1'b1;
+        ahb_valid     <= 1'b0;
+      end else if (ahb4_hready_o) begin
+        ahb_valid <= ahb4_hsel_i & ahb4_htrans_i[1];
+        if (ahb4_hsel_i & ahb4_htrans_i[1]) begin
+          ahb_addr  <= ahb4_haddr_i[31:0];
+          ahb_write <= ahb4_hwrite_i;
+        end
+      end
+    end
+  end
+
+  assign bus_addr      = ahb_addr;
+  assign bus_we        = ahb_write;
+  assign bus_en        = ahb_valid & ~ahb_err_cycle;
+  assign bus_data_in   = ahb4_hwdata_i[31:0];
   assign ahb4_hrdata_o = bus_data_out;
-  assign ahb4_hready_o = bus_ack;
+  assign ahb4_hresp_o  = ahb_err_cycle | (ahb_valid & bus_err);
+  assign ahb4_hready_o = ahb_err_cycle ? 1'b1 : (ahb_valid ? (bus_ack & ~bus_err) : 1'b1);
 
   peripheral_mpi_buffer #(
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),

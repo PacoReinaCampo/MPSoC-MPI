@@ -11,7 +11,7 @@
 --                                                                            --
 --              Peripheral-MPI for MPSoC                                      --
 --              Message Passing Interface for MPSoC                           --
---              AMBA4 AHB-Lite Bus Interface                                  --
+--              TileLink Bus Interface                                        --
 --                                                                            --
 --------------------------------------------------------------------------------
 
@@ -46,32 +46,54 @@ use ieee.numeric_std.all;
 
 entity peripheral_mpi_tl is
   generic (
-    NoC_DATA_WIDTH : integer := 32;
-    NoC_TYPE_WIDTH : integer := 2;
-    FIFO_DEPTH     : integer := 16;
-    NoC_FLIT_WIDTH : integer := 34;
-    SIZE_WIDTH     : integer := 5
+    TL_AW    : integer := 32;
+    TL_DW    : integer := 32;
+    TL_SRCW  : integer := 8;
+    TL_SINKW : integer := 1;
+    TL_DBW   : integer := 4;
+    TL_SZW   : integer := 2;
+
+    NOC_FLIT_WIDTH : integer := 32;
+    SIZE           : integer := 16;
+    N              : integer := 1
     );
   port (
     clk : in std_logic;
     rst : in std_logic;
 
-    -- NoC interface
-    noc_out_flit  : out std_logic_vector(NoC_FLIT_WIDTH-1 downto 0);
-    noc_out_valid : out std_logic;
-    noc_out_ready : in  std_logic;
+    noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
+    noc_out_last  : out std_logic_vector(N-1 downto 0);
+    noc_out_valid : out std_logic_vector(N-1 downto 0);
+    noc_out_ready : in  std_logic_vector(N-1 downto 0);
 
-    noc_in_flit  : in  std_logic_vector(NoC_FLIT_WIDTH-1 downto 0);
-    noc_in_valid : in  std_logic;
-    noc_in_ready : out std_logic;
+    noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
+    noc_in_last  : in  std_logic_vector(N-1 downto 0);
+    noc_in_valid : in  std_logic_vector(N-1 downto 0);
+    noc_in_ready : out std_logic_vector(N-1 downto 0);
 
-    HADDR     : in  std_logic_vector(5 downto 0);
-    HWRITE    : in  std_logic;
-    HMASTLOCK : in  std_logic;
-    HSEL      : in  std_logic;
-    HRDATA    : in  std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
-    HWDATA    : out std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
-    HREADY    : out std_logic;
+    -- Channel A (Request)
+    tl_a_opcode_i  : in  std_logic_vector(2 downto 0);
+    tl_a_param_i   : in  std_logic_vector(2 downto 0);
+    tl_a_size_i    : in  std_logic_vector(TL_SZW-1 downto 0);
+    tl_a_source_i  : in  std_logic_vector(TL_SRCW-1 downto 0);
+    tl_a_address_i : in  std_logic_vector(TL_AW-1 downto 0);
+    tl_a_mask_i    : in  std_logic_vector(TL_DBW-1 downto 0);
+    tl_a_data_i    : in  std_logic_vector(TL_DW-1 downto 0);
+    tl_a_corrupt_i : in  std_logic;
+    tl_a_valid_i   : in  std_logic;
+    tl_a_ready_o   : out std_logic;
+
+    -- Channel D (Response)
+    tl_d_opcode_o  : out std_logic_vector(2 downto 0);
+    tl_d_param_o   : out std_logic_vector(1 downto 0);
+    tl_d_size_o    : out std_logic_vector(TL_SZW-1 downto 0);
+    tl_d_source_o  : out std_logic_vector(TL_SRCW-1 downto 0);
+    tl_d_sink_o    : out std_logic_vector(TL_SINKW-1 downto 0);
+    tl_d_denied_o  : out std_logic;
+    tl_d_data_o    : out std_logic_vector(TL_DW-1 downto 0);
+    tl_d_corrupt_o : out std_logic;
+    tl_d_valid_o   : out std_logic;
+    tl_d_ready_i   : in  std_logic;
 
     irq : out std_logic
     );
@@ -83,91 +105,200 @@ architecture rtl of peripheral_mpi_tl is
   -- Components
   ------------------------------------------------------------------------------
 
-  component peripheral_mpi
+  component peripheral_mpi_buffer
     generic (
-      NoC_DATA_WIDTH : integer := 32;
-      NoC_TYPE_WIDTH : integer := 2;
-      FIFO_DEPTH     : integer := 16;
-      NoC_FLIT_WIDTH : integer := 34;
-      SIZE_WIDTH     : integer := 5;
-
-      PACKET_CLASS_CONTROL : std_logic_vector(2 downto 0) := "111"
+      NOC_FLIT_WIDTH : integer := 32;
+      SIZE           : integer := 16;
+      N              : integer := 1
       );
     port (
       clk : in std_logic;
       rst : in std_logic;
 
-      -- NoC interface
-      noc_out_flit  : out std_logic_vector(NoC_FLIT_WIDTH-1 downto 0);
-      noc_out_valid : out std_logic;
-      noc_out_ready : in  std_logic;
+      noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
+      noc_out_last  : out std_logic_vector(N-1 downto 0);
+      noc_out_valid : out std_logic_vector(N-1 downto 0);
+      noc_out_ready : in  std_logic_vector(N-1 downto 0);
 
-      noc_in_flit  : in  std_logic_vector(NoC_FLIT_WIDTH-1 downto 0);
-      noc_in_valid : in  std_logic;
-      noc_in_ready : out std_logic;
+      noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
+      noc_in_last  : in  std_logic_vector(N-1 downto 0);
+      noc_in_valid : in  std_logic_vector(N-1 downto 0);
+      noc_in_ready : out std_logic_vector(N-1 downto 0);
 
       -- Bus side (generic)
-      bus_addr     : in  std_logic_vector(5 downto 0);
+      bus_addr     : in  std_logic_vector(31 downto 0);
       bus_we       : in  std_logic;
       bus_en       : in  std_logic;
-      bus_data_in  : in  std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
-      bus_data_out : out std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
+      bus_data_in  : in  std_logic_vector(31 downto 0);
+      bus_data_out : out std_logic_vector(31 downto 0);
       bus_ack      : out std_logic;
+      bus_err      : out std_logic;
 
       irq : out std_logic
       );
   end component;
 
   ------------------------------------------------------------------------------
+  -- Constants
+  ------------------------------------------------------------------------------
+
+  constant TL_IDLE : std_logic_vector(1 downto 0) := "00";
+  constant TL_EXEC : std_logic_vector(1 downto 0) := "01";
+  constant TL_RESP : std_logic_vector(1 downto 0) := "10";
+
+  constant TL_A_PUT_FULL_DATA    : std_logic_vector(2 downto 0) := "000";
+  constant TL_A_PUT_PARTIAL_DATA : std_logic_vector(2 downto 0) := "001";
+  constant TL_A_GET              : std_logic_vector(2 downto 0) := "100";
+
+  constant TL_D_ACCESS_ACK      : std_logic_vector(2 downto 0) := "000";
+  constant TL_D_ACCESS_ACK_DATA : std_logic_vector(2 downto 0) := "001";
+
+  ------------------------------------------------------------------------------
   -- Variables
   ------------------------------------------------------------------------------
 
+  signal state       : std_logic_vector(1 downto 0);
+  signal req_size    : std_logic_vector(TL_SZW-1 downto 0);
+  signal req_source  : std_logic_vector(TL_SRCW-1 downto 0);
+  signal req_addr    : std_logic_vector(31 downto 0);
+  signal req_data    : std_logic_vector(31 downto 0);
+  signal req_we      : std_logic;
+  signal req_invalid : std_logic;
+
   -- Bus side (generic)
-  signal bus_addr     : std_logic_vector(5 downto 0);
+  signal bus_addr     : std_logic_vector(31 downto 0);
   signal bus_we       : std_logic;
   signal bus_en       : std_logic;
-  signal bus_data_in  : std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
-  signal bus_data_out : std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
+  signal bus_data_in  : std_logic_vector(31 downto 0);
+  signal bus_data_out : std_logic_vector(31 downto 0);
   signal bus_ack      : std_logic;
+  signal bus_err      : std_logic;
 
 begin
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
-  bus_addr    <= HADDR;
-  bus_we      <= HWRITE;
-  bus_en      <= HMASTLOCK and HSEL;
-  bus_data_in <= HRDATA;
-  HWDATA      <= bus_data_out;
-  HREADY      <= bus_ack;
+  tl_a_ready_o <= '1' when state = TL_IDLE else '0';
 
-  mpi : peripheral_mpi
+  bus_addr    <= req_addr;
+  bus_we      <= req_we;
+  bus_en      <= '1' when state = TL_EXEC and req_invalid = '0' else '0';
+  bus_data_in <= req_data;
+
+  tl_fsm_proc : process (clk)
+  begin
+    if rising_edge(clk) then
+      if rst = '1' then
+        state          <= TL_IDLE;
+        req_size       <= (others => '0');
+        req_source     <= (others => '0');
+        req_addr       <= (others => '0');
+        req_data       <= (others => '0');
+        req_we         <= '0';
+        req_invalid    <= '0';
+        tl_d_opcode_o  <= TL_D_ACCESS_ACK;
+        tl_d_param_o   <= "00";
+        tl_d_size_o    <= (others => '0');
+        tl_d_source_o  <= (others => '0');
+        tl_d_sink_o    <= (others => '0');
+        tl_d_denied_o  <= '0';
+        tl_d_data_o    <= (others => '0');
+        tl_d_corrupt_o <= '0';
+        tl_d_valid_o   <= '0';
+      else
+        case state is
+          when TL_IDLE =>
+            if tl_a_valid_i = '1' then
+              req_size   <= tl_a_size_i;
+              req_source <= tl_a_source_i;
+              req_addr   <= tl_a_address_i(31 downto 0);
+              req_data   <= tl_a_data_i(31 downto 0);
+              if tl_a_opcode_i = TL_A_PUT_FULL_DATA or tl_a_opcode_i = TL_A_PUT_PARTIAL_DATA then
+                req_we      <= '1';
+                req_invalid <= tl_a_corrupt_i;
+              elsif tl_a_opcode_i = TL_A_GET then
+                req_we      <= '0';
+                req_invalid <= tl_a_corrupt_i;
+              else
+                req_we      <= '0';
+                req_invalid <= '1';
+              end if;
+              state <= TL_EXEC;
+            end if;
+
+          when TL_EXEC =>
+            if req_invalid = '1' then
+              tl_d_opcode_o  <= TL_D_ACCESS_ACK;
+              tl_d_param_o   <= "00";
+              tl_d_size_o    <= req_size;
+              tl_d_source_o  <= req_source;
+              tl_d_sink_o    <= (others => '0');
+              tl_d_denied_o  <= '1';
+              tl_d_data_o    <= (others => '0');
+              tl_d_corrupt_o <= '0';
+              tl_d_valid_o   <= '1';
+              state          <= TL_RESP;
+            elsif bus_ack = '1' or bus_err = '1' then
+              if req_we = '1' then
+                tl_d_opcode_o <= TL_D_ACCESS_ACK;
+                tl_d_data_o   <= (others => '0');
+              else
+                tl_d_opcode_o <= TL_D_ACCESS_ACK_DATA;
+                tl_d_data_o   <= std_logic_vector(resize(unsigned(bus_data_out), TL_DW));
+              end if;
+              tl_d_param_o   <= "00";
+              tl_d_size_o    <= req_size;
+              tl_d_source_o  <= req_source;
+              tl_d_sink_o    <= (others => '0');
+              tl_d_denied_o  <= bus_err;
+              tl_d_corrupt_o <= (not req_we) and bus_err;
+              tl_d_valid_o   <= '1';
+              state          <= TL_RESP;
+            end if;
+
+          when TL_RESP =>
+            if tl_d_ready_i = '1' then
+              tl_d_valid_o <= '0';
+              state        <= TL_IDLE;
+            end if;
+
+          when others =>
+            state <= TL_IDLE;
+        end case;
+      end if;
+    end if;
+  end process;
+
+  mpi_buffer : peripheral_mpi_buffer
     generic map (
-      NoC_DATA_WIDTH => NoC_DATA_WIDTH,
-      NoC_TYPE_WIDTH => NoC_TYPE_WIDTH,
-      FIFO_DEPTH     => FIFO_DEPTH
+      NOC_FLIT_WIDTH => NOC_FLIT_WIDTH,
+      SIZE           => SIZE,
+      N              => N
       )
     port map (
       clk => clk,
       rst => rst,
 
-      -- Outputs
-      noc_out_flit  => noc_out_flit(NoC_FLIT_WIDTH-1 downto 0),
+      noc_out_flit  => noc_out_flit,
+      noc_out_last  => noc_out_last,
       noc_out_valid => noc_out_valid,
-      noc_in_ready  => noc_in_ready,
-      -- Inputs
       noc_out_ready => noc_out_ready,
-      noc_in_flit   => noc_in_flit(NoC_FLIT_WIDTH-1 downto 0),
-      noc_in_valid  => noc_in_valid,
 
-      bus_data_out => bus_data_out(NoC_DATA_WIDTH-1 downto 0),
+      noc_in_flit  => noc_in_flit,
+      noc_in_last  => noc_in_last,
+      noc_in_valid => noc_in_valid,
+      noc_in_ready => noc_in_ready,
+
+      -- Bus side (generic)
+      bus_addr     => bus_addr,
+      bus_we       => bus_we,
+      bus_en       => bus_en,
+      bus_data_in  => bus_data_in,
+      bus_data_out => bus_data_out,
       bus_ack      => bus_ack,
-      irq          => irq,
+      bus_err      => bus_err,
 
-      bus_addr    => bus_addr(5 downto 0),
-      bus_we      => bus_we,
-      bus_en      => bus_en,
-      bus_data_in => bus_data_in(NoC_DATA_WIDTH-1 downto 0)
+      irq => irq
       );
 end rtl;

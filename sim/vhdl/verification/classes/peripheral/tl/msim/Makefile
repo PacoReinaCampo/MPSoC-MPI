@@ -9,14 +9,14 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              Peripheral for MPSoC                                             ##
+##              Peripheral-MPI for MPSoC                                         ##
 ##              Multi-Processor System on Chip                                   ##
 ##                                                                               ##
 ###################################################################################
 
 ###################################################################################
 ##                                                                               ##
-## Copyright (c) 2015-2016 by the author(s)                                      ##
+## Copyright (c) 2022-2025 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
 ## of this software and associated documentation files (the "Software"), to deal ##
@@ -42,14 +42,15 @@
 ##                                                                               ##
 ###################################################################################
 
-all: build
+all: build simulate
 
 build:
-	if [ ! -e work ]; then vlib work; fi
+	if [ ! -d work ]; then vlib work; fi
+	vcom -2008 -f system.vhdl.f
 	vlog -sv -f system.f
 
 simulate:
 	vsim -c -do run.do work.peripheral_testbench
 
 clean:
-	rm -rf work transcript
+	rm -rf work transcript *.vcd vsim.wlf

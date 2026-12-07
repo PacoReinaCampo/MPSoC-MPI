@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              Classes PERIPHERAL Environment                                //
+//              AMBA4 AHB-Lite Bus Interface                                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,32 +39,22 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_environment;
-  // Agent method instantiation
   peripheral_agent      agent;
-
-  // ScoreBoard method instantiation
   peripheral_scoreboard scoreboard;
+  mailbox #(peripheral_transaction) mon2scb;
 
-  mailbox monitor_to_scoreboard;
-
-  // Constructor
   function new(virtual peripheral_design_if vif);
-    monitor_to_scoreboard = new();
-
-    // Create agent method
-    agent                 = new(vif, monitor_to_scoreboard);
-
-    // Create scoreboard method
-    scoreboard            = new(monitor_to_scoreboard);
+    mon2scb    = new();
+    agent      = new(vif, mon2scb);
+    scoreboard = new(mon2scb);
   endfunction
 
   task run();
     fork
       agent.run();
-      scoreboard.run();
-    join_any
-
-    wait (agent.generator.count == scoreboard.compare_cnt);
+      scoreboard.run(agent.generator.count);
+    join
+    $display("Peripheral classes AHB4 MPI PASS");
     $finish;
   endtask
 endclass

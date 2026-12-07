@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              Classes PERIPHERAL Agent                                      //
+//              TileLink Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,40 +39,29 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_agent;
-  // Driver method instantiation
+  peripheral_generator generator;
   peripheral_driver    driver;
-
-  // Monitor method instantiation
   peripheral_monitor   monitor;
 
-  // Generator method instantiation
-  peripheral_generator generator;
+  mailbox #(peripheral_transaction) gen2drv;
+  mailbox #(peripheral_transaction) drv2mon;
 
-  mailbox generator_to_driver;
-
-  // Virtual Interface
-  virtual peripheral_design_if vif;
-
-  // Constructor
-  function new(virtual peripheral_design_if vif, mailbox monitor_to_scoreboard);
-    generator_to_driver = new();
-
-    // Create driver method
-    driver = new(generator_to_driver, vif);
-
-    // Create monitor method
-    monitor = new(monitor_to_scoreboard, vif);
-
-    // Create generator method
-    generator = new(generator_to_driver);
+  function new(
+    virtual peripheral_design_if vif,
+    mailbox #(peripheral_transaction) mon2scb
+  );
+    gen2drv   = new();
+    drv2mon   = new();
+    generator = new(gen2drv);
+    driver    = new(vif, gen2drv, drv2mon);
+    monitor   = new(vif, drv2mon, mon2scb);
   endfunction
 
   task run();
     fork
-      driver.run();
-      monitor.run();
       generator.run();
-    join_any
+      driver.run(generator.count);
+      monitor.run(generator.count);
+    join
   endtask
-
 endclass

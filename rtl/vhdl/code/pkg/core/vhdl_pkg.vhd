@@ -86,6 +86,8 @@ package vhdl_pkg is
   function reduce_nor (reduce_nor_in   : std_logic_vector) return std_logic;
   function reduce_or (reduce_or_in     : std_logic_vector) return std_logic;
   function reduce_xor (reduce_xor_in   : std_logic_vector) return std_logic;
+  function clog2 (value                : integer) return integer;
+  function clog2_width (value          : integer) return integer;
 
 end vhdl_pkg;
 
@@ -107,7 +109,7 @@ package body vhdl_pkg is
   function reduce_and (
     reduce_and_in : std_logic_vector
     ) return std_logic is
-    variable reduce_and_out : std_logic := '0';
+    variable reduce_and_out : std_logic := '1';
   begin
     for i in reduce_and_in'range loop
       reduce_and_out := reduce_and_out and reduce_and_in(i);
@@ -118,23 +120,15 @@ package body vhdl_pkg is
   function reduce_nand (
     reduce_nand_in : std_logic_vector
     ) return std_logic is
-    variable reduce_nand_out : std_logic := '0';
   begin
-    for i in reduce_nand_in'range loop
-      reduce_nand_out := reduce_nand_out nand reduce_nand_in(i);
-    end loop;
-    return reduce_nand_out;
+    return not reduce_and(reduce_nand_in);
   end reduce_nand;
 
   function reduce_nor (
     reduce_nor_in : std_logic_vector
     ) return std_logic is
-    variable reduce_nor_out : std_logic := '0';
   begin
-    for i in reduce_nor_in'range loop
-      reduce_nor_out := reduce_nor_out nor reduce_nor_in(i);
-    end loop;
-    return reduce_nor_out;
+    return not reduce_or(reduce_nor_in);
   end reduce_nor;
 
   function reduce_or (
@@ -158,5 +152,30 @@ package body vhdl_pkg is
     end loop;
     return reduce_xor_out;
   end reduce_xor;
+
+  function clog2 (
+    value : integer
+    ) return integer is
+    variable v : integer;
+    variable r : integer := 0;
+  begin
+    v := value - 1;
+    while v > 0 loop
+      v := v / 2;
+      r := r + 1;
+    end loop;
+    return r;
+  end function clog2;
+
+  function clog2_width (
+    value : integer
+    ) return integer is
+  begin
+    if value <= 1 then
+      return 1;
+    else
+      return clog2(value);
+    end if;
+  end function clog2_width;
 
 end vhdl_pkg;

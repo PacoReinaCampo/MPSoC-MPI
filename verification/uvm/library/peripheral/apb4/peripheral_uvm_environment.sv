@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              UVM PERIPHERAL Environment                                    //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,34 +39,23 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_environment extends uvm_env;
-  // Utility declaration
   `uvm_component_utils(peripheral_uvm_environment)
 
-  // Agent method instantiation
   peripheral_uvm_agent      agent;
-
-  // ScoreBoard method instantiation
   peripheral_uvm_scoreboard scoreboard;
 
-  // Constructor
-  function new(string name = "environment", uvm_component parent = null);
+  function new(string name = "peripheral_uvm_environment", uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  // Build phase
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-
-    // Create agent method
     agent      = peripheral_uvm_agent::type_id::create("agent", this);
-
-    // Create scoreboard method
     scoreboard = peripheral_uvm_scoreboard::type_id::create("scoreboard", this);
   endfunction
 
-  // Connect phase
   function void connect_phase(uvm_phase phase);
-    // Connecting the driver and sequencer port
-    agent.monitor.item_collect_port.connect(scoreboard.item_collect_export);
+    super.connect_phase(phase);
+    agent.monitor.ap.connect(scoreboard.ap_imp);
   endfunction
 endclass

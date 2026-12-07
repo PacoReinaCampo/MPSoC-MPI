@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              UVM PERIPHERAL Design Wrapper                                 //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -40,45 +41,53 @@
 import peripheral_bb_pkg::*;
 
 module peripheral_design #(
-  parameter AW = 32,  // Address bus
-  parameter DW = 32,  // Data bus
-
-  parameter MEMORY_SIZE = 256  // Memory Size
+  parameter NOC_FLIT_WIDTH = 32,
+  parameter SIZE           = 16,
+  parameter N              = 1
 ) (
-  input  wire          mclk,  // RAM clock
-  input  wire          rst,   // Asynchronous Reset - active low
-
-  input  wire [AW-1:0] addr,  // RAM address
-  output reg  [DW-1:0] dout,  // RAM data input
-  input  wire [DW-1:0] din,   // RAM data output
-  input  wire          cen,   // RAM chip enable (low active)
-  input  wire [   1:0] wen    // RAM write enable (low active)
+  input  logic        clk,
+  input  logic        rst,
+  input  logic [31:0] bb_addr_i,
+  input  logic [31:0] bb_din_i,
+  input  logic        bb_en_i,
+  input  logic        bb_we_i,
+  output logic [31:0] bb_dout_o,
+  output logic        bb_ack_o,
+  output logic        bb_err_o,
+  output logic        irq
 );
 
-  // RAM Memory
+  logic [N*NOC_FLIT_WIDTH-1:0] noc_loop_flit;
+  logic [N               -1:0] noc_loop_last;
+  logic [N               -1:0] noc_loop_valid;
+  logic [N               -1:0] noc_loop_ready;
 
-  reg  [DW-1:0] memory [0:(MEMORY_SIZE/2)-1];
+  peripheral_mpi_bb #(
+    .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
+    .SIZE          (SIZE),
+    .N             (N)
+  ) dut (
+    .clk(clk),
+    .rst(rst),
 
-  reg  [AW-1:0] ram_address_register;
+    .noc_out_flit (noc_loop_flit),
+    .noc_out_last (noc_loop_last),
+    .noc_out_valid(noc_loop_valid),
+    .noc_out_ready(noc_loop_ready),
 
-  wire [DW-1:0] memory_value = memory[addr];
+    .noc_in_flit (noc_loop_flit),
+    .noc_in_last (noc_loop_last),
+    .noc_in_valid(noc_loop_valid),
+    .noc_in_ready(noc_loop_ready),
 
-  always @(posedge mclk) begin
-    if (~rst) begin
-      memory[addr] <= 0;
-    end else if (~cen & addr < (MEMORY_SIZE/2)) begin
-      if (wen == 2'b00) begin
-        memory[addr] <= din;
-      end else if (wen == 2'b01) begin
-        memory[addr] <= {din[DW-1:DW/2], memory_value[DW/2-1:0]};
-      end else if (wen == 2'b10) begin
-        memory[addr] <= {memory_value[DW-1:DW/2], din[DW/2-1:0]};
-      end
+    .bb_addr_i(bb_addr_i),
+    .bb_din_i (bb_din_i),
+    .bb_en_i  (bb_en_i),
+    .bb_we_i  (bb_we_i),
+    .bb_dout_o(bb_dout_o),
+    .bb_ack_o (bb_ack_o),
+    .bb_err_o (bb_err_o),
 
-      ram_address_register <= addr;
-    end
-  end
-
-  assign dout = memory[ram_address_register];
-
-endmodule  // peripheral_design
+    .irq(irq)
+  );
+endmodule

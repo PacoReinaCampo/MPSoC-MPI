@@ -11,7 +11,7 @@
 //                                                                            //
 //              Peripheral-MPI for MPSoC                                      //
 //              Message Passing Interface for MPSoC                           //
-//              AMBA4 AHB-Lite Bus Interface                                  //
+//              TileLink Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -40,8 +40,12 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_mpi_tl #(
-  parameter PLEN = 32,
-  parameter XLEN = 32,
+  parameter TL_AW    = 32,
+  parameter TL_DW    = 32,
+  parameter TL_SRCW  = 8,
+  parameter TL_SINKW = 1,
+  parameter TL_DBW   = 4,
+  parameter TL_SZW   = 2,
 
   parameter NOC_FLIT_WIDTH = 32,
   parameter SIZE           = 16,
@@ -60,26 +64,59 @@ module peripheral_mpi_tl #(
   input  [N               -1:0] noc_in_valid,
   output [N               -1:0] noc_in_ready,
 
-  input                         biu_hsel_i,
-  input  [PLEN            -1:0] biu_haddr_i,
-  input  [XLEN            -1:0] biu_hwdata_i,
-  input                         biu_hwrite_i,
-  input  [                 2:0] biu_hsize_i,
-  input  [                 2:0] biu_hburst_i,
-  input  [                 3:0] biu_hprot_i,
-  input  [                 1:0] biu_htrans_i,
-  input                         biu_hmastlock_i,
+  // Channel A (Request)
+  input  [         2:0] tl_a_opcode_i,
+  input  [         2:0] tl_a_param_i,
+  input  [TL_SZW  -1:0] tl_a_size_i,
+  input  [TL_SRCW -1:0] tl_a_source_i,
+  input  [TL_AW   -1:0] tl_a_address_i,
+  input  [TL_DBW  -1:0] tl_a_mask_i,
+  input  [TL_DW   -1:0] tl_a_data_i,
+  input                 tl_a_corrupt_i,
+  input                 tl_a_valid_i,
+  output                tl_a_ready_o,
 
-  output [XLEN            -1:0] biu_hrdata_o,
-  output                        biu_hready_o,
-  output                        biu_hresp_o,
+  // Channel D (Response)
+  output reg [         2:0] tl_d_opcode_o,
+  output reg [         1:0] tl_d_param_o,
+  output reg [TL_SZW  -1:0] tl_d_size_o,
+  output reg [TL_SRCW -1:0] tl_d_source_o,
+  output reg [TL_SINKW-1:0] tl_d_sink_o,
+  output reg                tl_d_denied_o,
+  output reg [TL_DW   -1:0] tl_d_data_o,
+  output reg                tl_d_corrupt_o,
+  output reg                tl_d_valid_o,
+  input                     tl_d_ready_i,
 
   output irq
 );
 
   //////////////////////////////////////////////////////////////////////////////
+  // Constants
+  //////////////////////////////////////////////////////////////////////////////
+
+  localparam [1:0] TL_IDLE = 2'd0;
+  localparam [1:0] TL_EXEC = 2'd1;
+  localparam [1:0] TL_RESP = 2'd2;
+
+  localparam [2:0] TL_A_PUT_FULL_DATA    = 3'b000;
+  localparam [2:0] TL_A_PUT_PARTIAL_DATA = 3'b001;
+  localparam [2:0] TL_A_GET              = 3'b100;
+
+  localparam [2:0] TL_D_ACCESS_ACK      = 3'b000;
+  localparam [2:0] TL_D_ACCESS_ACK_DATA = 3'b001;
+
+  //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
+
+  reg [         1:0] state;
+  reg [TL_SZW  -1:0] req_size;
+  reg [TL_SRCW -1:0] req_source;
+  reg [        31:0] req_addr;
+  reg [        31:0] req_data;
+  reg                req_we;
+  reg                req_invalid;
 
   // Bus side (generic)
   wire [31:0] bus_addr;
@@ -94,12 +131,92 @@ module peripheral_mpi_tl #(
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  assign bus_addr      = biu_haddr_i;
-  assign bus_we        = biu_hwrite_i;
-  assign bus_en        = biu_hmastlock_i & biu_hsel_i;
-  assign bus_data_in   = biu_hwdata_i;
-  assign biu_hrdata_o = bus_data_out;
-  assign biu_hready_o = bus_ack;
+  assign tl_a_ready_o = (state == TL_IDLE);
+
+  assign bus_addr    = req_addr;
+  assign bus_we      = req_we;
+  assign bus_en      = (state == TL_EXEC) & ~req_invalid;
+  assign bus_data_in = req_data;
+
+  always @(posedge clk) begin
+    if (rst) begin
+      state          <= TL_IDLE;
+      req_size       <= {TL_SZW{1'b0}};
+      req_source     <= {TL_SRCW{1'b0}};
+      req_addr       <= 32'h0;
+      req_data       <= 32'h0;
+      req_we         <= 1'b0;
+      req_invalid    <= 1'b0;
+      tl_d_opcode_o  <= TL_D_ACCESS_ACK;
+      tl_d_param_o   <= 2'b00;
+      tl_d_size_o    <= {TL_SZW{1'b0}};
+      tl_d_source_o  <= {TL_SRCW{1'b0}};
+      tl_d_sink_o    <= {TL_SINKW{1'b0}};
+      tl_d_denied_o  <= 1'b0;
+      tl_d_data_o    <= {TL_DW{1'b0}};
+      tl_d_corrupt_o <= 1'b0;
+      tl_d_valid_o   <= 1'b0;
+    end else begin
+      case (state)
+        TL_IDLE: begin
+          if (tl_a_valid_i) begin
+            req_size   <= tl_a_size_i;
+            req_source <= tl_a_source_i;
+            req_addr   <= tl_a_address_i[31:0];
+            req_data   <= tl_a_data_i[31:0];
+            if ((tl_a_opcode_i == TL_A_PUT_FULL_DATA) || (tl_a_opcode_i == TL_A_PUT_PARTIAL_DATA)) begin
+              req_we      <= 1'b1;
+              req_invalid <= tl_a_corrupt_i;
+            end else if (tl_a_opcode_i == TL_A_GET) begin
+              req_we      <= 1'b0;
+              req_invalid <= tl_a_corrupt_i;
+            end else begin
+              req_we      <= 1'b0;
+              req_invalid <= 1'b1;
+            end
+            state <= TL_EXEC;
+          end
+        end
+
+        TL_EXEC: begin
+          if (req_invalid) begin
+            tl_d_opcode_o  <= TL_D_ACCESS_ACK;
+            tl_d_param_o   <= 2'b00;
+            tl_d_size_o    <= req_size;
+            tl_d_source_o  <= req_source;
+            tl_d_sink_o    <= {TL_SINKW{1'b0}};
+            tl_d_denied_o  <= 1'b1;
+            tl_d_data_o    <= {TL_DW{1'b0}};
+            tl_d_corrupt_o <= 1'b0;
+            tl_d_valid_o   <= 1'b1;
+            state          <= TL_RESP;
+          end else if (bus_ack | bus_err) begin
+            tl_d_opcode_o  <= req_we ? TL_D_ACCESS_ACK : TL_D_ACCESS_ACK_DATA;
+            tl_d_param_o   <= 2'b00;
+            tl_d_size_o    <= req_size;
+            tl_d_source_o  <= req_source;
+            tl_d_sink_o    <= {TL_SINKW{1'b0}};
+            tl_d_denied_o  <= bus_err;
+            tl_d_data_o    <= req_we ? {TL_DW{1'b0}} : bus_data_out;
+            tl_d_corrupt_o <= (~req_we) & bus_err;
+            tl_d_valid_o   <= 1'b1;
+            state          <= TL_RESP;
+          end
+        end
+
+        TL_RESP: begin
+          if (tl_d_ready_i) begin
+            tl_d_valid_o <= 1'b0;
+            state        <= TL_IDLE;
+          end
+        end
+
+        default: begin
+          state <= TL_IDLE;
+        end
+      endcase
+    end
+  end
 
   peripheral_mpi_buffer #(
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),

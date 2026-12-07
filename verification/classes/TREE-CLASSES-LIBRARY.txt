@@ -6,6 +6,7 @@ library
 │   │   ├── peripheral_environment.sv
 │   │   ├── peripheral_generator.sv
 │   │   ├── peripheral_interface.sv
+│   │   ├── peripheral_model.sv
 │   │   ├── peripheral_monitor.sv
 │   │   ├── peripheral_scoreboard.sv
 │   │   ├── peripheral_testbench.sv
@@ -17,6 +18,7 @@ library
 │   │   ├── peripheral_environment.sv
 │   │   ├── peripheral_generator.sv
 │   │   ├── peripheral_interface.sv
+│   │   ├── peripheral_model.sv
 │   │   ├── peripheral_monitor.sv
 │   │   ├── peripheral_scoreboard.sv
 │   │   ├── peripheral_testbench.sv
@@ -28,6 +30,7 @@ library
 │   │   ├── peripheral_environment.sv
 │   │   ├── peripheral_generator.sv
 │   │   ├── peripheral_interface.sv
+│   │   ├── peripheral_model.sv
 │   │   ├── peripheral_monitor.sv
 │   │   ├── peripheral_scoreboard.sv
 │   │   ├── peripheral_testbench.sv
@@ -39,6 +42,7 @@ library
 │   │   ├── peripheral_environment.sv
 │   │   ├── peripheral_generator.sv
 │   │   ├── peripheral_interface.sv
+│   │   ├── peripheral_model.sv
 │   │   ├── peripheral_monitor.sv
 │   │   ├── peripheral_scoreboard.sv
 │   │   ├── peripheral_testbench.sv
@@ -50,6 +54,7 @@ library
 │   │   ├── peripheral_environment.sv
 │   │   ├── peripheral_generator.sv
 │   │   ├── peripheral_interface.sv
+│   │   ├── peripheral_model.sv
 │   │   ├── peripheral_monitor.sv
 │   │   ├── peripheral_scoreboard.sv
 │   │   ├── peripheral_testbench.sv
@@ -61,11 +66,16 @@ library
 │       ├── peripheral_environment.sv
 │       ├── peripheral_generator.sv
 │       ├── peripheral_interface.sv
+│       ├── peripheral_model.sv
 │       ├── peripheral_monitor.sv
 │       ├── peripheral_scoreboard.sv
 │       ├── peripheral_testbench.sv
 │       ├── peripheral_test.sv
 │       └── peripheral_transaction.sv
+├── core
+│   ├── peripheral_mpi_core_testbench.sv
+│   ├── peripheral_mpi_core_test.sv
+│   └── peripheral_mpi_vector_interface.sv
 └── peripheral
     ├── ahb4
     │   ├── peripheral_agent.sv
@@ -73,6 +83,7 @@ library
     │   ├── peripheral_environment.sv
     │   ├── peripheral_generator.sv
     │   ├── peripheral_interface.sv
+    │   ├── peripheral_model.sv
     │   ├── peripheral_monitor.sv
     │   ├── peripheral_scoreboard.sv
     │   ├── peripheral_testbench.sv
@@ -84,6 +95,7 @@ library
     │   ├── peripheral_environment.sv
     │   ├── peripheral_generator.sv
     │   ├── peripheral_interface.sv
+    │   ├── peripheral_model.sv
     │   ├── peripheral_monitor.sv
     │   ├── peripheral_scoreboard.sv
     │   ├── peripheral_testbench.sv
@@ -95,6 +107,7 @@ library
     │   ├── peripheral_environment.sv
     │   ├── peripheral_generator.sv
     │   ├── peripheral_interface.sv
+    │   ├── peripheral_model.sv
     │   ├── peripheral_monitor.sv
     │   ├── peripheral_scoreboard.sv
     │   ├── peripheral_testbench.sv
@@ -106,6 +119,7 @@ library
     │   ├── peripheral_environment.sv
     │   ├── peripheral_generator.sv
     │   ├── peripheral_interface.sv
+    │   ├── peripheral_model.sv
     │   ├── peripheral_monitor.sv
     │   ├── peripheral_scoreboard.sv
     │   ├── peripheral_testbench.sv
@@ -117,6 +131,7 @@ library
     │   ├── peripheral_environment.sv
     │   ├── peripheral_generator.sv
     │   ├── peripheral_interface.sv
+    │   ├── peripheral_model.sv
     │   ├── peripheral_monitor.sv
     │   ├── peripheral_scoreboard.sv
     │   ├── peripheral_testbench.sv
@@ -128,10 +143,11 @@ library
         ├── peripheral_environment.sv
         ├── peripheral_generator.sv
         ├── peripheral_interface.sv
+        ├── peripheral_model.sv
         ├── peripheral_monitor.sv
         ├── peripheral_scoreboard.sv
         ├── peripheral_testbench.sv
         ├── peripheral_test.sv
         └── peripheral_transaction.sv
 
-14 directories, 120 files
+15 directories, 135 files

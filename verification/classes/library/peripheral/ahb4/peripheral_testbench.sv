@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              Classes PERIPHERAL Testbench                                  //
+//              AMBA4 AHB-Lite Bus Interface                                  //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -37,82 +38,39 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
-`include "peripheral_interface.sv"
-`include "peripheral_test.sv"
+`include "peripheral_model.sv"
 
-import peripheral_axi4_pkg::*;
+import peripheral_ahb4_pkg::*;
 
 module peripheral_testbench;
-  bit aclk;
+  bit clk;
 
-  // Clock declaration
-  always #1 aclk = ~aclk;
+  always #5 clk = ~clk;
 
-  initial begin
-    aclk = 0;
-  end
+  peripheral_design_if vif (clk);
 
-  // Interface instantiation
-  peripheral_design_if vif (aclk);
-
-  // DUT instantiation
   peripheral_design dut (
-    // Global Signals
-    .aclk   (vif.aclk),
-    .aresetn(vif.aresetn),
-
-    // Write Address Channel
-    .awid   (vif.awid),
-    .awadr  (vif.awadr),
-    .awlen  (vif.awlen),
-    .awsize (vif.awsize),
-    .awburst(vif.awburst),
-    .awlock (vif.awlock),
-    .awcache(vif.awcache),
-    .awprot (vif.awprot),
-    .awvalid(vif.awvalid),
-    .awready(vif.awready),
-
-    // Write Data Channel
-    .wid   (vif.wid),
-    .wrdata(vif.wrdata),
-    .wstrb (vif.wstrb),
-    .wlast (vif.wlast),
-    .wvalid(vif.wvalid),
-    .wready(vif.wready),
-
-    // Write Response Channel
-    .bid   (vif.bid),
-    .bresp (vif.bresp),
-    .bvalid(vif.bvalid),
-    .bready(vif.bready),
-
-    // Read Address Channel
-    .arid   (vif.arid),
-    .araddr (vif.araddr),
-    .arlen  (vif.arlen),
-    .arsize (vif.arsize),
-    .arlock (vif.arlock),
-    .arcache(vif.arcache),
-    .arprot (vif.arprot),
-    .arvalid(vif.arvalid),
-    .arready(vif.arready),
-
-    // Read Data Channel
-    .rid   (vif.rid),
-    .rdata (vif.rdata),
-    .rresp (vif.rresp),
-    .rlast (vif.rlast),
-    .rvalid(vif.rvalid),
-    .rready(vif.rready)
+    .clk             (vif.clk),
+    .rst             (vif.rst),
+    .ahb4_hsel_i     (vif.ahb4_hsel_i),
+    .ahb4_haddr_i    (vif.ahb4_haddr_i),
+    .ahb4_hwdata_i   (vif.ahb4_hwdata_i),
+    .ahb4_hwrite_i   (vif.ahb4_hwrite_i),
+    .ahb4_hsize_i    (vif.ahb4_hsize_i),
+    .ahb4_hburst_i   (vif.ahb4_hburst_i),
+    .ahb4_hprot_i    (vif.ahb4_hprot_i),
+    .ahb4_htrans_i   (vif.ahb4_htrans_i),
+    .ahb4_hmastlock_i(vif.ahb4_hmastlock_i),
+    .ahb4_hrdata_o   (vif.ahb4_hrdata_o),
+    .ahb4_hready_o   (vif.ahb4_hready_o),
+    .ahb4_hresp_o    (vif.ahb4_hresp_o),
+    .irq             (vif.irq)
   );
 
-  // Calling TestCase
   peripheral_test t1 (vif);
 
   initial begin
-    // Enable wave dump
     $dumpfile("dump.vcd");
-    $dumpvars(0);
+    $dumpvars(0, peripheral_testbench);
   end
 endmodule

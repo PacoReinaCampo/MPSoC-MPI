@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              Classes PERIPHERAL Generator                                  //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,25 +39,24 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_generator;
+  mailbox #(peripheral_transaction) gen2drv;
   int count;
 
-  mailbox generator_to_driver;
-
-  // Transaction method instantiation
-  peripheral_transaction transaction;
-
-  // Constructor
-  function new(mailbox generator_to_driver);
-    this.generator_to_driver = generator_to_driver;
+  function new(mailbox #(peripheral_transaction) gen2drv);
+    this.gen2drv = gen2drv;
+    this.count   = 10;
   endfunction
 
-  task run;
-    repeat (count) begin
-      // Create transaction method
-      transaction = new();
-
-      void'(transaction.randomize());
-      generator_to_driver.put(transaction);
-    end
+  task run();
+    gen2drv.put(new(1'b0, 32'h00000000, 32'h00000000, 32'h00000001, 1'b0, 0));
+    gen2drv.put(new(1'b1, 32'h00002004, 32'h00000001, 32'h00000000, 1'b0, 0));
+    gen2drv.put(new(1'b0, 32'h00002004, 32'h00000000, 32'h00000000, 1'b0, 0));
+    gen2drv.put(new(1'b1, 32'h00002000, 32'h00000002, 32'h00000000, 1'b0, 0));
+    gen2drv.put(new(1'b1, 32'h00002000, 32'hCAFE0001, 32'h00000000, 1'b0, 0));
+    gen2drv.put(new(1'b1, 32'h00002000, 32'hBEEF0002, 32'h00000000, 1'b0, 6));
+    gen2drv.put(new(1'b0, 32'h00002000, 32'h00000000, 32'h00000002, 1'b0, 0));
+    gen2drv.put(new(1'b0, 32'h00002000, 32'h00000000, 32'hCAFE0001, 1'b0, 0));
+    gen2drv.put(new(1'b0, 32'h00002000, 32'h00000000, 32'hBEEF0002, 1'b0, 0));
+    gen2drv.put(new(1'b0, 32'h00002008, 32'h00000000, 32'h00000000, 1'b1, 0));
   endtask
 endclass

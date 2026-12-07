@@ -45,7 +45,7 @@
 @echo off
 call ../../../../../../../settings64_vivado.bat
 
-xvlog -i ../../../../../../../rtl/verilog/code/pkg/peripheral/wb -prj system.prj
-xelab wb_bfm_tb
-xsim -R wb_bfm_tb
+xvlog -prj system.prj
+xelab peripheral_testbench
+xsim -R peripheral_testbench
 pause

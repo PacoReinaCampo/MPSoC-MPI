@@ -46,32 +46,40 @@ use ieee.numeric_std.all;
 
 entity peripheral_mpi_ahb4 is
   generic (
-    NoC_DATA_WIDTH : integer := 32;
-    NoC_TYPE_WIDTH : integer := 2;
-    FIFO_DEPTH     : integer := 16;
-    NoC_FLIT_WIDTH : integer := 34;
-    SIZE_WIDTH     : integer := 5
+    PLEN : integer := 32;
+    XLEN : integer := 32;
+
+    NOC_FLIT_WIDTH : integer := 32;
+    SIZE           : integer := 16;
+    N              : integer := 1
     );
   port (
     clk : in std_logic;
     rst : in std_logic;
 
-    -- NoC interface
-    noc_out_flit  : out std_logic_vector(NoC_FLIT_WIDTH-1 downto 0);
-    noc_out_valid : out std_logic;
-    noc_out_ready : in  std_logic;
+    noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
+    noc_out_last  : out std_logic_vector(N-1 downto 0);
+    noc_out_valid : out std_logic_vector(N-1 downto 0);
+    noc_out_ready : in  std_logic_vector(N-1 downto 0);
 
-    noc_in_flit  : in  std_logic_vector(NoC_FLIT_WIDTH-1 downto 0);
-    noc_in_valid : in  std_logic;
-    noc_in_ready : out std_logic;
+    noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
+    noc_in_last  : in  std_logic_vector(N-1 downto 0);
+    noc_in_valid : in  std_logic_vector(N-1 downto 0);
+    noc_in_ready : out std_logic_vector(N-1 downto 0);
 
-    HADDR     : in  std_logic_vector(5 downto 0);
-    HWRITE    : in  std_logic;
-    HMASTLOCK : in  std_logic;
-    HSEL      : in  std_logic;
-    HRDATA    : in  std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
-    HWDATA    : out std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
-    HREADY    : out std_logic;
+    ahb4_hsel_i      : in std_logic;
+    ahb4_haddr_i     : in std_logic_vector(PLEN-1 downto 0);
+    ahb4_hwdata_i    : in std_logic_vector(XLEN-1 downto 0);
+    ahb4_hwrite_i    : in std_logic;
+    ahb4_hsize_i     : in std_logic_vector(2 downto 0);
+    ahb4_hburst_i    : in std_logic_vector(2 downto 0);
+    ahb4_hprot_i     : in std_logic_vector(3 downto 0);
+    ahb4_htrans_i    : in std_logic_vector(1 downto 0);
+    ahb4_hmastlock_i : in std_logic;
+
+    ahb4_hrdata_o : out std_logic_vector(XLEN-1 downto 0);
+    ahb4_hready_o : out std_logic;
+    ahb4_hresp_o  : out std_logic;
 
     irq : out std_logic
     );
@@ -83,36 +91,34 @@ architecture rtl of peripheral_mpi_ahb4 is
   -- Components
   ------------------------------------------------------------------------------
 
-  component peripheral_mpi
+  component peripheral_mpi_buffer
     generic (
-      NoC_DATA_WIDTH : integer := 32;
-      NoC_TYPE_WIDTH : integer := 2;
-      FIFO_DEPTH     : integer := 16;
-      NoC_FLIT_WIDTH : integer := 34;
-      SIZE_WIDTH     : integer := 5;
-
-      PACKET_CLASS_CONTROL : std_logic_vector(2 downto 0) := "111"
+      NOC_FLIT_WIDTH : integer := 32;
+      SIZE           : integer := 16;
+      N              : integer := 1
       );
     port (
       clk : in std_logic;
       rst : in std_logic;
 
-      -- NoC interface
-      noc_out_flit  : out std_logic_vector(NoC_FLIT_WIDTH-1 downto 0);
-      noc_out_valid : out std_logic;
-      noc_out_ready : in  std_logic;
+      noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
+      noc_out_last  : out std_logic_vector(N-1 downto 0);
+      noc_out_valid : out std_logic_vector(N-1 downto 0);
+      noc_out_ready : in  std_logic_vector(N-1 downto 0);
 
-      noc_in_flit  : in  std_logic_vector(NoC_FLIT_WIDTH-1 downto 0);
-      noc_in_valid : in  std_logic;
-      noc_in_ready : out std_logic;
+      noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
+      noc_in_last  : in  std_logic_vector(N-1 downto 0);
+      noc_in_valid : in  std_logic_vector(N-1 downto 0);
+      noc_in_ready : out std_logic_vector(N-1 downto 0);
 
       -- Bus side (generic)
-      bus_addr     : in  std_logic_vector(5 downto 0);
+      bus_addr     : in  std_logic_vector(31 downto 0);
       bus_we       : in  std_logic;
       bus_en       : in  std_logic;
-      bus_data_in  : in  std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
-      bus_data_out : out std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
+      bus_data_in  : in  std_logic_vector(31 downto 0);
+      bus_data_out : out std_logic_vector(31 downto 0);
       bus_ack      : out std_logic;
+      bus_err      : out std_logic;
 
       irq : out std_logic
       );
@@ -122,52 +128,98 @@ architecture rtl of peripheral_mpi_ahb4 is
   -- Variables
   ------------------------------------------------------------------------------
 
+  -- AHB-Lite address phase pipeline registers
+  signal ahb_valid     : std_logic;
+  signal ahb_addr      : std_logic_vector(31 downto 0);
+  signal ahb_write     : std_logic;
+  signal ahb_err_cycle : std_logic;
+  signal ahb4_hready_s : std_logic;
+
   -- Bus side (generic)
-  signal bus_addr     : std_logic_vector(5 downto 0);
+  signal bus_addr     : std_logic_vector(31 downto 0);
   signal bus_we       : std_logic;
   signal bus_en       : std_logic;
-  signal bus_data_in  : std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
-  signal bus_data_out : std_logic_vector(NoC_DATA_WIDTH-1 downto 0);
+  signal bus_data_in  : std_logic_vector(31 downto 0);
+  signal bus_data_out : std_logic_vector(31 downto 0);
   signal bus_ack      : std_logic;
+  signal bus_err      : std_logic;
 
 begin
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
-  bus_addr    <= HADDR;
-  bus_we      <= HWRITE;
-  bus_en      <= HMASTLOCK and HSEL;
-  bus_data_in <= HRDATA;
-  HWDATA      <= bus_data_out;
-  HREADY      <= bus_ack;
+  -- AHB-Lite two-phase (address/data) slave protocol with 2-cycle ERROR response
+  ahb_proc : process (clk)
+  begin
+    if rising_edge(clk) then
+      if rst = '1' then
+        ahb_valid     <= '0';
+        ahb_addr      <= (others => '0');
+        ahb_write     <= '0';
+        ahb_err_cycle <= '0';
+      else
+        if ahb_err_cycle = '1' then
+          ahb_err_cycle <= '0';
+          ahb_valid     <= ahb4_hsel_i and ahb4_htrans_i(1);
+          if ahb4_hsel_i = '1' and ahb4_htrans_i(1) = '1' then
+            ahb_addr  <= ahb4_haddr_i(31 downto 0);
+            ahb_write <= ahb4_hwrite_i;
+          end if;
+        elsif ahb_valid = '1' and bus_err = '1' then
+          ahb_err_cycle <= '1';
+          ahb_valid     <= '0';
+        elsif ahb4_hready_s = '1' then
+          ahb_valid <= ahb4_hsel_i and ahb4_htrans_i(1);
+          if ahb4_hsel_i = '1' and ahb4_htrans_i(1) = '1' then
+            ahb_addr  <= ahb4_haddr_i(31 downto 0);
+            ahb_write <= ahb4_hwrite_i;
+          end if;
+        end if;
+      end if;
+    end if;
+  end process;
 
-  mpi : peripheral_mpi
+  bus_addr      <= ahb_addr;
+  bus_we        <= ahb_write;
+  bus_en        <= ahb_valid and (not ahb_err_cycle);
+  bus_data_in   <= ahb4_hwdata_i(31 downto 0);
+  ahb4_hrdata_o <= std_logic_vector(resize(unsigned(bus_data_out), XLEN));
+  ahb4_hresp_o  <= ahb_err_cycle or (ahb_valid and bus_err);
+  ahb4_hready_s <= '1' when ahb_err_cycle = '1' else
+                   (bus_ack and (not bus_err)) when ahb_valid = '1' else
+                   '1';
+  ahb4_hready_o <= ahb4_hready_s;
+
+  mpi_buffer : peripheral_mpi_buffer
     generic map (
-      NoC_DATA_WIDTH => NoC_DATA_WIDTH,
-      NoC_TYPE_WIDTH => NoC_TYPE_WIDTH,
-      FIFO_DEPTH     => FIFO_DEPTH
+      NOC_FLIT_WIDTH => NOC_FLIT_WIDTH,
+      SIZE           => SIZE,
+      N              => N
       )
     port map (
       clk => clk,
       rst => rst,
 
-      -- Outputs
-      noc_out_flit  => noc_out_flit(NoC_FLIT_WIDTH-1 downto 0),
+      noc_out_flit  => noc_out_flit,
+      noc_out_last  => noc_out_last,
       noc_out_valid => noc_out_valid,
-      noc_in_ready  => noc_in_ready,
-      -- Inputs
       noc_out_ready => noc_out_ready,
-      noc_in_flit   => noc_in_flit(NoC_FLIT_WIDTH-1 downto 0),
-      noc_in_valid  => noc_in_valid,
 
-      bus_data_out => bus_data_out(NoC_DATA_WIDTH-1 downto 0),
+      noc_in_flit  => noc_in_flit,
+      noc_in_last  => noc_in_last,
+      noc_in_valid => noc_in_valid,
+      noc_in_ready => noc_in_ready,
+
+      -- Bus side (generic)
+      bus_addr     => bus_addr,
+      bus_we       => bus_we,
+      bus_en       => bus_en,
+      bus_data_in  => bus_data_in,
+      bus_data_out => bus_data_out,
       bus_ack      => bus_ack,
-      irq          => irq,
+      bus_err      => bus_err,
 
-      bus_addr    => bus_addr(5 downto 0),
-      bus_we      => bus_we,
-      bus_en      => bus_en,
-      bus_data_in => bus_data_in(NoC_DATA_WIDTH-1 downto 0)
+      irq => irq
       );
 end rtl;

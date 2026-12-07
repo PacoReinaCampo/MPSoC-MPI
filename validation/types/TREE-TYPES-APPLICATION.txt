@@ -1,60 +1,32 @@
 application
 ├── bfm
 │   ├── ahb4
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
+│   │   └── peripheral_design.vhd
 │   ├── apb4
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
+│   │   └── peripheral_design.vhd
 │   ├── axi4
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
+│   │   └── peripheral_design.vhd
 │   ├── bb
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
+│   │   └── peripheral_design.vhd
 │   ├── tl
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
+│   │   └── peripheral_design.vhd
 │   └── wb
-│       ├── peripheral_types_design_pkg.vhd
-│       └── peripheral_types_design.vhd
+│       └── peripheral_design.vhd
 ├── core
-│   ├── ahb4
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
-│   ├── apb4
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
-│   ├── axi4
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
-│   ├── bb
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
-│   ├── tl
-│   │   ├── peripheral_types_design_pkg.vhd
-│   │   └── peripheral_types_design.vhd
-│   └── wb
-│       ├── peripheral_types_design_pkg.vhd
-│       └── peripheral_types_design.vhd
+│   ├── peripheral_mpi_core_design.vhd
+│   └── peripheral_mpi_core_dut.vhd
 └── peripheral
     ├── ahb4
-    │   ├── peripheral_types_design_pkg.vhd
-    │   └── peripheral_types_design.vhd
+    │   └── peripheral_design.vhd
     ├── apb4
-    │   ├── peripheral_types_design_pkg.vhd
-    │   └── peripheral_types_design.vhd
+    │   └── peripheral_design.vhd
     ├── axi4
-    │   ├── peripheral_types_design_pkg.vhd
-    │   └── peripheral_types_design.vhd
+    │   └── peripheral_design.vhd
     ├── bb
-    │   ├── peripheral_types_design_pkg.vhd
-    │   └── peripheral_types_design.vhd
+    │   └── peripheral_design.vhd
     ├── tl
-    │   ├── peripheral_types_design_pkg.vhd
-    │   └── peripheral_types_design.vhd
+    │   └── peripheral_design.vhd
     └── wb
-        ├── peripheral_types_design_pkg.vhd
-        └── peripheral_types_design.vhd
+        └── peripheral_design.vhd
 
-21 directories, 36 files
+15 directories, 14 files

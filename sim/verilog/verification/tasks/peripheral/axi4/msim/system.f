@@ -9,14 +9,14 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              Peripheral for MPSoC                                             ##
+##              Peripheral-MPI for MPSoC                                         ##
 ##              Multi-Processor System on Chip                                   ##
 ##                                                                               ##
 ###################################################################################
 
 ###################################################################################
 ##                                                                               ##
-## Copyright (c) 2015-2016 by the author(s)                                      ##
+## Copyright (c) 2022-2025 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
 ## of this software and associated documentation files (the "Software"), to deal ##
@@ -42,14 +42,11 @@
 ##                                                                               ##
 ###################################################################################
 
++incdir+../../../../../../../verification/tasks/library/peripheral/axi4
 ../../../../../../../rtl/verilog/code/pkg/peripheral/axi4/peripheral_axi4_pkg.sv
-
-../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_mpi_axi4.sv
-
-../../../../../../../rtl/verilog/code/core/peripheral_mpi_buffer.sv
-../../../../../../../rtl/verilog/code/core/peripheral_mpi_buffer_endpoint.sv
 ../../../../../../../rtl/verilog/code/core/peripheral_noc_buffer.sv
-
-../../../../../../../verification/tasks/library/peripheral/axi4/peripheral_bfm_axi4.sv
-../../../../../../../verification/tasks/library/peripheral/axi4/peripheral_bfm_master_axi4.sv
-../../../../../../../verification/tasks/library/peripheral/axi4/peripheral_mpi_testbench.sv
+../../../../../../../rtl/verilog/code/core/peripheral_mpi_buffer_endpoint.sv
+../../../../../../../rtl/verilog/code/core/peripheral_mpi_buffer.sv
+../../../../../../../rtl/verilog/code/peripheral/axi4/peripheral_mpi_axi4.sv
+../../../../../../../verification/tasks/application/peripheral/axi4/peripheral_design.sv
+../../../../../../../verification/tasks/library/peripheral/axi4/peripheral_testbench.sv

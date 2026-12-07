@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              UVM PERIPHERAL Scoreboard                                     //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,48 +39,29 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
-  uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
-
-  // Sequence Item method instantiation
-  peripheral_uvm_sequence_item item_q [$];
-
-  // Utility declaration
   `uvm_component_utils(peripheral_uvm_scoreboard)
 
-  // Constructor
-  function new(string name = "scoreboard", uvm_component parent = null);
+  uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) ap_imp;
+  int checked;
+
+  function new(string name = "peripheral_uvm_scoreboard", uvm_component parent = null);
     super.new(name, parent);
-    item_collect_export = new("item_collect_export", this);
+    ap_imp  = new("ap_imp", this);
+    checked = 0;
   endfunction
 
-  // Build phase
-  function void build_phase(uvm_phase phase);
-    super.build_phase(phase);
+  function void write(peripheral_uvm_sequence_item item);
+    if (item.err !== item.exp_err)
+      `uvm_fatal("SCB", $sformatf("UVM MPI APB4 err mismatch at %h: got %b expected %b", item.addr, item.err, item.exp_err))
+    if (!item.we && !item.exp_err && (item.rdata !== item.exp_data))
+      `uvm_fatal("SCB", $sformatf("UVM MPI APB4 rdata mismatch at %h: got %h expected %h", item.addr, item.rdata, item.exp_data))
+    checked++;
   endfunction
 
-  function void write(peripheral_uvm_sequence_item req);
-    item_q.push_back(req);
+  function void check_phase(uvm_phase phase);
+    super.check_phase(phase);
+    if (checked != 10)
+      `uvm_fatal("SCB", $sformatf("Expected 10 MPI transactions, got %0d", checked))
+    $display("Peripheral uvm APB4 MPI PASS");
   endfunction
-
-  // Run phase
-  task run_phase(uvm_phase phase);
-    // Sequence Item method instantiation
-    peripheral_uvm_sequence_item scoreboard_item;
-
-    forever begin
-      wait (item_q.size > 0);
-
-      if (item_q.size > 0) begin
-        scoreboard_item = item_q.pop_front();
-        $display("----------------------------------------------------------------------------------------------------------");
-        if (scoreboard_item.PRDATA !== scoreboard_item.PWDATA) begin
-          `uvm_error(get_name, $sformatf("Dis-Matched: Read = 0x%04x; Expected = 0x%04x", scoreboard_item.PRDATA, scoreboard_item.PWDATA));
-        end else begin
-          `uvm_info(get_type_name, $sformatf("Matched: Read = 0x%04x; Expected = 0x%04x", scoreboard_item.PRDATA, scoreboard_item.PWDATA), UVM_LOW);
-        end
-        $display("----------------------------------------------------------------------------------------------------------");
-      end
-    end
-  endtask
-
 endclass

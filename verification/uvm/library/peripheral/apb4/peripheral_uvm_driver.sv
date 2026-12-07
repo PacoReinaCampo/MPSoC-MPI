@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              UVM PERIPHERAL Driver                                         //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,68 +39,31 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
-  // Virtual Interface
-  virtual peripheral_design_if vif;
-
-  // Utility declaration
   `uvm_component_utils(peripheral_uvm_driver)
 
-  // Constructor
+  virtual peripheral_design_if vif;
+  uvm_analysis_port #(peripheral_uvm_sequence_item) ap;
+
   function new(string name = "peripheral_uvm_driver", uvm_component parent = null);
     super.new(name, parent);
+    ap = new("ap", this);
   endfunction
 
-  // Build phase
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif)) begin
-      `uvm_fatal(get_type_name(), "Not set at top level");
-    end
+    if (!uvm_config_db#(virtual peripheral_design_if)::get(this, "", "vif", vif))
+      `uvm_fatal("DRV", "Could not get vif")
   endfunction
 
-  // Run phase
   task run_phase(uvm_phase phase);
+    peripheral_uvm_sequence_item req;
+    vif.reset_bus();
     forever begin
-      // Driver to the DUT
       seq_item_port.get_next_item(req);
-
-      // Single Write Transaction
-      write_phase_single();
-
-      // Single Read Transaction
-      read_phase_single();
-
+      vif.bus_xfer(req.we, req.addr, req.wdata, req.rdata, req.err);
+      if (req.post_delay > 0) vif.wait_cycles(req.post_delay);
+      ap.write(req);
       seq_item_port.item_done();
-    end
-  endtask
-
-  // Task: Single Write Transaction
-  task write_phase_single;
-    begin
-      vif.PADDR   <= 4;
-      vif.PWRITE  <= 1;
-      vif.PSEL    <= 1;
-      vif.PENABLE <= 1;
-      vif.PWDATA  <= req.PWDATA;
-
-      @(posedge vif.PCLK);
-      vif.PWRITE  <= 0;
-      vif.PSEL    <= 0;
-      vif.PENABLE <= 0;
-    end
-  endtask
-
-  // Task: Single Read Transaction
-  task read_phase_single;
-    begin
-      vif.PADDR   <= 4;
-      vif.PWRITE  <= 0;
-      vif.PSEL    <= 1;
-      vif.PENABLE <= 1;
-
-      @(posedge vif.PCLK);
-      vif.PSEL    <= 0;
-      vif.PENABLE <= 0;
     end
   endtask
 endclass

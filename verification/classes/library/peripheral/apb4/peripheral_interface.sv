@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              Classes PERIPHERAL Interface                                  //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,59 +39,63 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 interface peripheral_design_if (
-  input logic aclk
+  input logic clk
 );
+  logic        rst;
+  logic        apb4_psel_i;
+  logic        apb4_penable_i;
+  logic [31:0] apb4_paddr_i;
+  logic        apb4_pwrite_i;
+  logic [31:0] apb4_pwdata_i;
+  logic [ 3:0] apb4_pstrb_i;
+  logic [ 2:0] apb4_pprot_i;
+  logic [31:0] apb4_prdata_o;
+  logic        apb4_pready_o;
+  logic        apb4_pslverr_o;
+  logic        irq;
 
-  // Global Signals
-  logic        aresetn; // Active LOW
+  task automatic reset_bus;
+    rst            = 1'b1;
+    apb4_psel_i    = 1'b0;
+    apb4_penable_i = 1'b0;
+    apb4_paddr_i   = 32'h0;
+    apb4_pwrite_i  = 1'b0;
+    apb4_pwdata_i  = 32'h0;
+    apb4_pstrb_i   = 4'hF;
+    apb4_pprot_i   = PPROT_NORMAL;
+    repeat (3) @(negedge clk);
+    rst = 1'b0;
+    @(negedge clk);
+  endtask
 
-  // Write Address Channel
-  logic [ 3:0] awid;     // Address Write ID
-  logic [31:0] awadr;    // Write Address
-  logic [ 3:0] awlen;    // Burst Length
-  logic [ 2:0] awsize;   // Burst Size
-  logic [ 1:0] awburst;  // Burst Type
-  logic [ 1:0] awlock;   // Lock Type
-  logic [ 3:0] awcache;  // Cache Type
-  logic [ 2:0] awprot;   // Protection Type
-  logic        awvalid;  // Write Address Valid
-  logic        awready;  // Write Address Ready
+  task automatic bus_xfer(
+    input  logic        we,
+    input  logic [31:0] addr,
+    input  logic [31:0] wdata,
+    output logic [31:0] rdata,
+    output logic        err
+  );
+    @(negedge clk);
+    apb4_psel_i    = 1'b1;
+    apb4_penable_i = 1'b0;
+    apb4_paddr_i   = addr;
+    apb4_pwrite_i  = we;
+    apb4_pwdata_i  = wdata;
+    apb4_pstrb_i   = 4'hF;
+    @(posedge clk);
+    @(negedge clk);
+    apb4_penable_i = 1'b1;
+    #1;
+    while (!apb4_pready_o) begin @(posedge clk); #1; end
+    err   = apb4_pslverr_o;
+    rdata = apb4_prdata_o;
+    @(posedge clk);
+    @(negedge clk);
+    apb4_psel_i    = 1'b0;
+    apb4_penable_i = 1'b0;
+  endtask
 
-  // Write Data Channel
-  logic [ 3:0] wid;     // Write ID
-  logic [31:0] wrdata;  // Write Data
-  logic [ 3:0] wstrb;   // Write Strobes
-  logic        wlast;   // Write Last
-  logic        wvalid;  // Write Valid
-  logic        wready;  // Write Ready
-
-  // Write Response CHannel
-  logic [3:0] bid;     // Response ID
-  logic [1:0] bresp;   // Write Response
-  logic       bvalid;  // Write Response Valid
-  logic       bready;  // Response Ready
-
-  // Read Address Channel
-  logic [ 3:0] arid;     // Read Address ID
-  logic [31:0] araddr;   // Read Address
-  logic [ 3:0] arlen;    // Burst Length
-  logic [ 2:0] arsize;   // Burst Size
-  logic [ 1:0] arlock;   // Lock Type
-  logic [ 3:0] arcache;  // Cache Type
-  logic [ 2:0] arprot;   // Protection Type
-  logic        arvalid;  // Read Address Valid
-  logic        arready;  // Read Address Ready
-
-  // Read Data Channel
-  logic [ 3:0] rid;     // Read ID
-  logic [31:0] rdata;   // Read Data
-  logic [ 1:0] rresp;   // Read Response
-  logic        rlast;   // Read Last
-  logic        rvalid;  // Read Valid
-  logic        rready;  // Read Ready
-
-  // clocking driver_cb @(posedge CLK);
-  //   default input #1 output #1;
-  // endclocking
-
+  task automatic wait_cycles(input int n);
+    repeat (n) @(posedge clk);
+  endtask
 endinterface

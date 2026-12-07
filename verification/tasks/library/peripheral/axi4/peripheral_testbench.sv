@@ -1,0 +1,84 @@
+////////////////////////////////////////////////////////////////////////////////
+//                                            __ _      _     _               //
+//                                           / _(_)    | |   | |              //
+//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |              //
+//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |              //
+//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |              //
+//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|              //
+//                  | |                                                       //
+//                  |_|                                                       //
+//                                                                            //
+//                                                                            //
+//              MPSoC-MPI Verification                                        //
+//              Tasks PERIPHERAL Testbench                                    //
+//              AMBA4 AXI4-Lite Bus Interface                                 //
+//                                                                            //
+////////////////////////////////////////////////////////////////////////////////
+// Copyright (c) 2022-2025 by the author(s)
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+//
+////////////////////////////////////////////////////////////////////////////////
+// Author(s):
+//   Paco Reina Campo <pacoreinacampo@queenfield.tech>
+
+`include "peripheral_model.sv"
+
+import peripheral_axi4_pkg::*;
+
+module peripheral_testbench;
+  bit clk;
+
+  always #5 clk = ~clk;
+
+  peripheral_design_if vif (clk);
+
+  peripheral_design dut (
+    .clk           (vif.clk),
+    .rst           (vif.rst),
+    .axi4_awaddr_i (vif.axi4_awaddr_i),
+    .axi4_awprot_i (vif.axi4_awprot_i),
+    .axi4_awvalid_i(vif.axi4_awvalid_i),
+    .axi4_awready_o(vif.axi4_awready_o),
+    .axi4_wdata_i  (vif.axi4_wdata_i),
+    .axi4_wstrb_i  (vif.axi4_wstrb_i),
+    .axi4_wvalid_i (vif.axi4_wvalid_i),
+    .axi4_wready_o (vif.axi4_wready_o),
+    .axi4_bresp_o  (vif.axi4_bresp_o),
+    .axi4_bvalid_o (vif.axi4_bvalid_o),
+    .axi4_bready_i (vif.axi4_bready_i),
+    .axi4_araddr_i (vif.axi4_araddr_i),
+    .axi4_arprot_i (vif.axi4_arprot_i),
+    .axi4_arvalid_i(vif.axi4_arvalid_i),
+    .axi4_arready_o(vif.axi4_arready_o),
+    .axi4_rdata_o  (vif.axi4_rdata_o),
+    .axi4_rresp_o  (vif.axi4_rresp_o),
+    .axi4_rvalid_o (vif.axi4_rvalid_o),
+    .axi4_rready_i (vif.axi4_rready_i),
+    .irq           (vif.irq)
+  );
+
+  initial begin
+    $dumpfile("dump.vcd");
+    $dumpvars(0, peripheral_testbench);
+    vif.run();
+    $display("Peripheral tasks AXI4 MPI PASS");
+    $finish;
+  end
+endmodule

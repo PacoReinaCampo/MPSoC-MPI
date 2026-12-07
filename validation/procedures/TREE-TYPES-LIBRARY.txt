@@ -1,0 +1,46 @@
+library
+├── bfm
+│   ├── ahb4
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
+│   ├── apb4
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
+│   ├── axi4
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
+│   ├── bb
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
+│   ├── tl
+│   │   ├── peripheral_model.vhd
+│   │   └── peripheral_testbench.vhd
+│   └── wb
+│       ├── peripheral_model.vhd
+│       └── peripheral_testbench.vhd
+├── core
+│   ├── peripheral_mpi_core_testbench.vhd
+│   ├── peripheral_mpi_core_vectors.txt
+│   ├── peripheral_mpi_vector_pkg.vhd
+│   └── peripheral_mpi_vector_runner.vhd
+└── peripheral
+    ├── ahb4
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
+    ├── apb4
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
+    ├── axi4
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
+    ├── bb
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
+    ├── tl
+    │   ├── peripheral_model.vhd
+    │   └── peripheral_testbench.vhd
+    └── wb
+        ├── peripheral_model.vhd
+        └── peripheral_testbench.vhd
+
+15 directories, 28 files

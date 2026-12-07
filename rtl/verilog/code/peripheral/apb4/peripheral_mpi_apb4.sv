@@ -11,7 +11,7 @@
 //                                                                            //
 //              Peripheral-MPI for MPSoC                                      //
 //              Message Passing Interface for MPSoC                           //
-//              AMBA4 AHB-Lite Bus Interface                                  //
+//              AMBA4 APB4 Bus Interface                                      //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2018-2019 by the author(s)
@@ -40,8 +40,8 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_mpi_apb4 #(
-  parameter PLEN = 32,
-  parameter XLEN = 32,
+  parameter PADDR_SIZE = 32,
+  parameter PDATA_SIZE = 32,
 
   parameter NOC_FLIT_WIDTH = 32,
   parameter SIZE           = 16,
@@ -60,19 +60,17 @@ module peripheral_mpi_apb4 #(
   input  [N               -1:0] noc_in_valid,
   output [N               -1:0] noc_in_ready,
 
-  input                         apb4_hsel_i,
-  input  [PLEN            -1:0] apb4_haddr_i,
-  input  [XLEN            -1:0] apb4_hwdata_i,
-  input                         apb4_hwrite_i,
-  input  [                 2:0] apb4_hsize_i,
-  input  [                 2:0] apb4_hburst_i,
-  input  [                 3:0] apb4_hprot_i,
-  input  [                 1:0] apb4_htrans_i,
-  input                         apb4_hmastlock_i,
+  input                       apb4_psel_i,
+  input                       apb4_penable_i,
+  input  [PADDR_SIZE    -1:0] apb4_paddr_i,
+  input                       apb4_pwrite_i,
+  input  [PDATA_SIZE    -1:0] apb4_pwdata_i,
+  input  [PDATA_SIZE/8  -1:0] apb4_pstrb_i,
+  input  [               2:0] apb4_pprot_i,
 
-  output [XLEN            -1:0] apb4_hrdata_o,
-  output                        apb4_hready_o,
-  output                        apb4_hresp_o,
+  output [PDATA_SIZE    -1:0] apb4_prdata_o,
+  output                      apb4_pready_o,
+  output                      apb4_pslverr_o,
 
   output irq
 );
@@ -94,12 +92,13 @@ module peripheral_mpi_apb4 #(
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  assign bus_addr      = apb4_haddr_i;
-  assign bus_we        = apb4_hwrite_i;
-  assign bus_en        = apb4_hmastlock_i & apb4_hsel_i;
-  assign bus_data_in   = apb4_hwdata_i;
-  assign apb4_hrdata_o = bus_data_out;
-  assign apb4_hready_o = bus_ack;
+  assign bus_addr       = apb4_paddr_i[31:0];
+  assign bus_we         = apb4_pwrite_i;
+  assign bus_en         = apb4_psel_i & apb4_penable_i;
+  assign bus_data_in    = apb4_pwdata_i[31:0];
+  assign apb4_prdata_o  = bus_data_out;
+  assign apb4_pready_o  = bus_ack | bus_err;
+  assign apb4_pslverr_o = bus_err;
 
   peripheral_mpi_buffer #(
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),

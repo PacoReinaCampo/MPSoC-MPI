@@ -9,8 +9,9 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              MPSoC-MPI Verification                                        //
+//              UVM PERIPHERAL Sequence                                       //
+//              AMBA4 AXI4-Lite Bus Interface                                 //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -38,20 +39,42 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_item);
-  // Sequence Item method instantiation
-  peripheral_uvm_sequence_item req;
-
-  // Utility declaration
   `uvm_object_utils(peripheral_uvm_sequence)
 
-  // Constructor
-  function new(string name = "sequence");
+  function new(string name = "peripheral_uvm_sequence");
     super.new(name);
   endfunction
 
-  // Sequence body
+  task send_op(
+    input logic        we,
+    input logic [31:0] addr,
+    input logic [31:0] wdata,
+    input logic [31:0] exp_data,
+    input logic        exp_err,
+    input int          post_delay = 0
+  );
+    peripheral_uvm_sequence_item req;
+    req = peripheral_uvm_sequence_item::type_id::create("req");
+    start_item(req);
+    req.we         = we;
+    req.addr       = addr;
+    req.wdata      = wdata;
+    req.exp_data   = exp_data;
+    req.exp_err    = exp_err;
+    req.post_delay = post_delay;
+    finish_item(req);
+  endtask
+
   task body();
-    `uvm_info(get_type_name(), "Base Sequence: Inside Body", UVM_LOW);
-    `uvm_do(req);
+    send_op(1'b0, 32'h00000000, 32'h00000000, 32'h00000001, 1'b0, 0);
+    send_op(1'b1, 32'h00002004, 32'h00000001, 32'h00000000, 1'b0, 0);
+    send_op(1'b0, 32'h00002004, 32'h00000000, 32'h00000000, 1'b0, 0);
+    send_op(1'b1, 32'h00002000, 32'h00000002, 32'h00000000, 1'b0, 0);
+    send_op(1'b1, 32'h00002000, 32'hCAFE0001, 32'h00000000, 1'b0, 0);
+    send_op(1'b1, 32'h00002000, 32'hBEEF0002, 32'h00000000, 1'b0, 6);
+    send_op(1'b0, 32'h00002000, 32'h00000000, 32'h00000002, 1'b0, 0);
+    send_op(1'b0, 32'h00002000, 32'h00000000, 32'hCAFE0001, 1'b0, 0);
+    send_op(1'b0, 32'h00002000, 32'h00000000, 32'hBEEF0002, 1'b0, 0);
+    send_op(1'b0, 32'h00002008, 32'h00000000, 32'h00000000, 1'b1, 0);
   endtask
 endclass
