@@ -1,21 +1,4 @@
 ###################################################################################
-##                                            __ _      _     _                  ##
-##                                           / _(_)    | |   | |                 ##
-##                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 ##
-##               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 ##
-##              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 ##
-##               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 ##
-##                  | |                                                          ##
-##                  |_|                                                          ##
-##                                                                               ##
-##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
-##                                                                               ##
-###################################################################################
-
-###################################################################################
-##                                                                               ##
 ## Copyright (c) 2022-2023 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
@@ -42,23 +25,281 @@
 ##                                                                               ##
 ###################################################################################
 
-class ScalarArithmetic:
-  def __init__(self, data_a_in, data_b_in):
-    self.data_a_in = data_a_in
-    self.data_b_in = data_b_in
+"""Cycle-based MPI endpoint with the HDL discovery and packet registers.
 
-  def peripheral_scalar_adder(self):
-    # calculating addition
-    return (self.data_a_in + self.data_b_in)
+Each network argument and result contains one entry per endpoint, starting at
+endpoint zero. A tick returns pre-edge bus and NoC outputs, then commits the
+bus access and the NoC handshakes at the simulated clock edge.
+"""
 
-  def peripheral_scalar_subtractor(self):
-    # calculating addition
-    return (self.data_a_in - self.data_b_in)
+from collections import deque
 
-  def peripheral_scalar_multiplier(self):
-    # calculating multiplication
-    return (self.data_a_in * self.data_b_in)
 
-  def peripheral_scalar_divider(self):
-    # calculating division
-    return (self.data_a_in / self.data_b_in)
+ENDPOINT_STRIDE = 0x2000
+REG_DATA = 0
+REG_STATUS = 4
+
+
+class BusAccessError(ValueError):
+    """An unmapped register or an unsupported register access."""
+
+    def __init__(self, message, decode=False):
+        super().__init__(message)
+        self.decode = decode
+
+
+class Endpoint:
+    """Maintain complete transmit and receive queues and one partial packet per direction."""
+
+    def __init__(self):
+        self.tx = deque()
+        self.tx_stage = []
+        self.tx_left = 0
+        self.rx = deque()
+        self.rx_stage = []
+        self.rx_remaining = 0
+        self.discard = False
+        self.enabled = False
+        self.data_locked = False
+        self.control = None
+
+    def is_query(self, flit, last):
+        return not self.rx_stage and not self.discard and last and (flit >> 24) & 7 == 7 and not flit & 1
+
+
+class MPIBus:
+    """Implement the shared register window and parallel NoC interfaces."""
+
+    def __init__(self, base_addr=0, *, endpoints=1, depth=16, flit_width=32):
+        if not isinstance(endpoints, int) or not 1 <= endpoints <= 127:
+            raise ValueError('Endpoint count must be between 1 and 127')
+        if not isinstance(depth, int) or depth < 1:
+            raise ValueError('FIFO depth must be positive')
+        if not isinstance(flit_width, int) or not 32 <= flit_width <= 64:
+            raise ValueError('NoC flit width must be between 32 and 64 bits')
+        self.window_size = endpoints * ENDPOINT_STRIDE + 8
+        if not isinstance(base_addr, int) or not 0 <= base_addr <= 2**32 - self.window_size or base_addr % 4:
+            raise ValueError('The register window must be aligned and fit in the address space')
+        self.base_addr = base_addr
+        self.endpoint_count = endpoints
+        self.depth = depth
+        self.flit_width = flit_width
+        self.reset_core()
+
+    def reset_core(self):
+        self._endpoints = [Endpoint() for _ in range(self.endpoint_count)]
+
+    def decode(self, address):
+        if not isinstance(address, int) or not self.base_addr <= address < self.base_addr + self.window_size:
+            raise BusAccessError('Unmapped register address', decode=True)
+        offset = (address - self.base_addr) & ~3
+        index, register = divmod(offset, ENDPOINT_STRIDE)
+        if not (offset == 0 or (index > 0 and register in (REG_DATA, REG_STATUS))):
+            raise BusAccessError('Unmapped register address', decode=True)
+        return offset
+
+    @staticmethod
+    def lanes(address, size):
+        """Select natural byte lanes for a 1-, 2-, or 4-byte transfer."""
+        if (not isinstance(size, int) or size not in (0, 1, 2) or not isinstance(address, int)
+                or not 0 <= address <= 0xFFFFFFFF or address % (1 << size)):
+            raise BusAccessError('Unsupported transfer size or alignment')
+        return ((1 << (1 << size)) - 1) << (address & 3)
+
+    @staticmethod
+    def byte_mask(strobe):
+        if not isinstance(strobe, int) or not 0 <= strobe <= 15:
+            raise BusAccessError('Invalid byte enable')
+        return sum(0xFF << (8 * lane) for lane in range(4) if strobe & (1 << lane))
+
+    def read_word(self, address, lanes=15, *, commit=True):
+        offset = self.decode(address)
+        mask = self.byte_mask(lanes)
+        if offset == 0:
+            return self.endpoint_count & mask
+        index, register = divmod(offset, ENDPOINT_STRIDE)
+        ep = self._endpoints[index - 1]
+        if register == REG_STATUS:
+            flags = bool(ep.rx) | (int(bool(ep.tx) or ep.control is not None) << 1)
+            return flags & mask
+        if lanes != 15:
+            raise BusAccessError('Packet DATA requires a full register read')
+        if ep.rx_remaining:
+            flit, _ = ep.rx[0]
+            if commit:
+                ep.rx.popleft()
+                ep.rx_remaining -= 1
+            return flit & 0xFFFFFFFF
+        for length, (_, last) in enumerate(ep.rx, 1):
+            if last:
+                if commit:
+                    ep.rx_remaining = length
+                return length
+        return 0
+
+    def write_word(self, address, data, strobe=15, *, commit=True):
+        offset = self.decode(address)
+        self.byte_mask(strobe)
+        if not isinstance(data, int) or not 0 <= data <= 0xFFFFFFFF:
+            raise BusAccessError('Invalid write data')
+        if strobe == 0:
+            return
+        if offset == 0:
+            raise BusAccessError('Discovery is a read-only register')
+        index, register = divmod(offset, ENDPOINT_STRIDE)
+        ep = self._endpoints[index - 1]
+        if register == REG_STATUS:
+            if commit and strobe & 1:
+                ep.enabled = True
+            return
+        if strobe != 15:
+            raise BusAccessError('Packet DATA requires all four byte lanes')
+        if not ep.tx_left and not 1 <= data <= self.depth - len(ep.tx):
+            raise BusAccessError('Invalid packet length or insufficient FIFO capacity')
+        if not commit:
+            return
+        # Reserve the packet before accepting any payload and expose it only once complete.
+        if not ep.tx_left:
+            ep.tx_left = data
+        else:
+            ep.tx_left -= 1
+            ep.tx_stage.append((data, ep.tx_left == 0))
+            if not ep.tx_left:
+                ep.tx.extend(ep.tx_stage)
+                ep.tx_stage.clear()
+
+    def _port(self, values, maximum):
+        if values is None:
+            return (0,) * self.endpoint_count
+        entries = (values,) if isinstance(values, int) else tuple(values)
+        if len(entries) != self.endpoint_count or any(
+                not isinstance(v, int) or not 0 <= v <= maximum for v in entries):
+            raise ValueError('Expected one valid value per NoC endpoint')
+        return entries
+
+    def network_outputs(self, out, reset, noc_in_valid, noc_in_last, noc_in_flit, noc_out_ready):
+        valid = self._port(noc_in_valid, 1)
+        last = self._port(noc_in_last, 1)
+        flits = self._port(noc_in_flit, (1 << self.flit_width) - 1)
+        ready = self._port(noc_out_ready, 1)
+        incoming_ready, outgoing_valid, outgoing_last, outgoing_flits = [], [], [], []
+        # Snapshot the selected source and discovery status before a bus access can change them.
+        control_slot, query_slot, enabled = [], [], []
+        for i, ep in enumerate(self._endpoints):
+            query = valid[i] and ep.is_query(flits[i], last[i])
+            control = ep.control is not None and not ep.data_locked
+            if not reset and control:
+                data, final = ep.control, True
+            elif not reset and ep.tx:
+                data, final = ep.tx[0]
+            else:
+                data, final = 0, False
+            incoming_ready.append(not reset and (ep.control is None if query else
+                                  ep.discard or len(ep.rx) + len(ep.rx_stage) < self.depth))
+            outgoing_valid.append(not reset and (control or bool(ep.tx)))
+            outgoing_last.append(final)
+            outgoing_flits.append(data)
+            control_slot.append(control)
+            query_slot.append(query)
+            enabled.append(ep.enabled)
+        out.update(irq=not reset and any(ep.rx for ep in self._endpoints),
+                   noc_in_ready=tuple(incoming_ready), noc_out_valid=tuple(outgoing_valid),
+                   noc_out_last=tuple(outgoing_last), noc_out_flit=tuple(outgoing_flits))
+        return valid, last, flits, ready, control_slot, query_slot, enabled
+
+    def advance(self, out, network):
+        valid, last, flits, ready, control_slot, query_slot, enabled = network
+        for i, ep in enumerate(self._endpoints):
+            if out['noc_out_valid'][i]:
+                if control_slot[i]:
+                    if ready[i]:
+                        ep.control = None
+                else:
+                    # Hold the selected data flit through a stall and through the end of its packet.
+                    ep.data_locked = not (ready[i] and out['noc_out_last'][i])
+                    if ready[i]:
+                        ep.tx.popleft()
+            if not (valid[i] and out['noc_in_ready'][i]):
+                continue
+            if query_slot[i]:
+                flit = flits[i]
+                dest, src = (flit >> 27) & 31, (flit >> 19) & 31
+                keep = flit & ~((31 << 27) | (31 << 19) | 3)
+                ep.control = keep | (src << 27) | (dest << 19) | (int(enabled[i]) << 1) | 1
+            elif ep.discard:
+                ep.discard = not last[i]
+            elif len(ep.rx_stage) == self.depth - 1 and not last[i]:
+                # An oversized packet cannot complete. Drop it through LAST; leave older packets intact.
+                ep.rx_stage.clear()
+                ep.discard = True
+            else:
+                ep.rx_stage.append((flits[i], bool(last[i])))
+                if last[i]:
+                    ep.rx.extend(ep.rx_stage)
+                    ep.rx_stage.clear()
+
+
+class MPIAPB4(MPIBus):
+    # Initialize the MPI endpoint and the APB4 interface state.
+    def __init__(self, base_addr=0, wait_states=0, *, endpoints=1, depth=16, flit_width=32):
+        super().__init__(base_addr, endpoints=endpoints, depth=depth, flit_width=flit_width)
+        if not isinstance(wait_states, int) or wait_states < 0:
+            raise ValueError('Invalid wait state count')
+        self.wait_states = wait_states
+        self.pending = None
+
+    # Latch SETUP controls and complete the register access in ACCESS after any configured wait states.
+    def tick(
+        self,
+        *,
+        psel=False,
+        penable=False,
+        paddr=0,
+        pwrite=False,
+        pwdata=0,
+        pstrb=0,
+        pprot=0,
+        presetn=True,
+        noc_in_valid=None,
+        noc_in_last=None,
+        noc_in_flit=None,
+        noc_out_ready=None,
+    ):
+        if not presetn:
+            self.pending = None
+            self.reset_core()
+        out = dict(pready=False, prdata=0, pslverr=False)
+        network = self.network_outputs(out, not presetn, noc_in_valid, noc_in_last,
+                                       noc_in_flit, noc_out_ready)
+        if not presetn:
+            return out
+        if not psel:
+            self.pending = None
+        elif not penable:
+            self.pending = (paddr, pwrite, pwdata, pstrb, pprot, self.wait_states)
+        elif self.pending is not None:
+            a, w, d, s, prot, wait = self.pending
+            if wait:
+                self.pending = (a, w, d, s, prot, wait - 1)
+            else:
+                out['pready'] = True
+                try:
+                    if (a, w, d, s, prot) != (paddr, pwrite, pwdata, pstrb, pprot):
+                        raise BusAccessError('APB controls changed during access')
+                    self.lanes(a, 2)
+                    if w:
+                        self.write_word(a, d, s)
+                    else:
+                        if s:
+                            raise BusAccessError('PSTRB must be zero on reads')
+                        out['prdata'] = self.read_word(a)
+                except BusAccessError:
+                    out['pslverr'] = True
+                self.pending = None
+        else:
+            out.update(pready=True, pslverr=True)
+        self.advance(out, network)
+        return out
+
+
+PeripheralDesign = MPIAPB4

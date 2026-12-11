@@ -1,53 +1,231 @@
-###################################################################################
-##                                            __ _      _     _                  ##
-##                                           / _(_)    | |   | |                 ##
-##                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 ##
-##               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 ##
-##              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 ##
-##               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 ##
-##                  | |                                                          ##
-##                  |_|                                                          ##
-##                                                                               ##
-##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
-##                                                                               ##
-###################################################################################
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% Copyright (c) 2020-2024 by the author(s)                                      ##
+%%                                                                               ##
+%% Permission is hereby granted, free of charge, to any person obtaining a copy  ##
+%% of this software and associated documentation files (the "Software"), to deal ##
+%% in the Software without restriction, including without limitation the rights  ##
+%% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell     ##
+%% copies of the Software, and to permit persons to whom the Software is         ##
+%% furnished to do so, subject to the following conditions:                      ##
+%%                                                                               ##
+%% The above copyright notice and this permission notice shall be included in    ##
+%% all copies or substantial portions of the Software.                           ##
+%%                                                                               ##
+%% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR    ##
+%% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,      ##
+%% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE   ##
+%% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER        ##
+%% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, ##
+%% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN     ##
+%% THE SOFTWARE.                                                                 ##
+%%                                                                               ##
+%% ============================================================================= ##
+%% Author(s):                                                                    ##
+%%   Paco Reina Campo <pacoreinacampo@queenfield.tech>                           ##
+%%                                                                               ##
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-###################################################################################
-##                                                                               ##
-## Copyright (c) 2020-2024 by the author(s)                                      ##
-##                                                                               ##
-## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
-## of this software and associated documentation files (the "Software"), to deal ##
-## in the Software without restriction, including without limitation the rights  ##
-## to use, copy, modify, merge, publish, distribute, sublicense, and/or sell     ##
-## copies of the Software, and to permit persons to whom the Software is         ##
-## furnished to do so, subject to the following conditions:                      ##
-##                                                                               ##
-## The above copyright notice and this permission notice shall be included in    ##
-## all copies or substantial portions of the Software.                           ##
-##                                                                               ##
-## THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR    ##
-## IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,      ##
-## FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE   ##
-## AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER        ##
-## LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, ##
-## OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN     ##
-## THE SOFTWARE.                                                                 ##
-##                                                                               ##
-## ============================================================================= ##
-## Author(s):                                                                    ##
-##   Paco Reina Campo <pacoreinacampo@queenfield.tech>                           ##
-##                                                                               ##
-###################################################################################
+% Exercise the MPI register map and NoC handshakes over Wishbone.
+test_dir = fileparts(mfilename('fullpath'));
+addpath(fullfile(test_dir, '..', '..', '..', 'library', 'core', 'wb'));
+model = peripheral_design(256, 0, 0, 2, 3, 40);
 
-# Package
-addpath(genpath('../../../library/core/wb'));
-  
-# Signals
-DATA_A_IN = rand(1);
-DATA_B_IN = rand(1);
+% Each row contains a complete cycle of drive fields and expected outputs.
+steps = {
 
-# DUT
-assert(peripheral_design(DATA_A_IN, DATA_B_IN), DATA_A_IN + DATA_B_IN);
+    % Reset and discover the mapped MPI endpoints.
+    struct('rst_i', 1), ...
+        struct('noc_in_ready', [0 0], 'noc_out_valid', [0 0], 'irq', 0);
+    struct(), ...
+        struct('noc_in_ready', [1 1], 'noc_out_valid', [0 0], 'irq', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 256), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 2);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 260), ...
+        struct('ack_o', 0, 'err_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 256, 'dat_i', 1), ...
+        struct('ack_o', 0, 'err_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8452), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 0, 'err_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 4), ...
+        struct('ack_o', 0, 'err_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8452), ...
+        struct('ack_o', 1, 'err_o', 0);
+
+    % Publish a complete transmit packet and reject a length that exceeds available space.
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 2), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 2712810582), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct(), ...
+        struct('noc_out_valid', [0 0]);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 2882360661), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct(), ...
+        struct('noc_out_valid', [1 0], 'noc_out_flit', [2712810582 0], 'noc_out_last', [0 0]);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 2), ...
+        struct('ack_o', 0, 'err_o', 1);
+
+    % Hold the data packet while a discovery reply waits.
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [522719796 0], 'noc_in_last', [1 0]), ...
+        struct('noc_out_valid', [1 0], 'noc_out_flit', [2712810582 0], 'noc_in_ready', [1 1]);
+    struct('noc_in_flit', [522719796 0], 'noc_in_valid', [1 0], 'noc_in_last', [1 0]), ...
+        struct('noc_in_ready', [0 1], 'noc_out_flit', [2712810582 0], 'noc_out_valid', [1 0]);
+    struct('noc_out_ready', [1 0]), ...
+        struct('noc_out_valid', [1 0], 'noc_out_last', [0 0], 'noc_out_flit', [2712810582 0]);
+    struct('noc_out_ready', [1 0]), ...
+        struct('noc_out_valid', [1 0], 'noc_out_last', [1 0], 'noc_out_flit', [2882360661 0]);
+    struct('noc_out_ready', [0 0]), ...
+        struct('noc_out_valid', [1 0], 'noc_out_last', [1 0], 'noc_out_flit', [790106679 0]);
+    struct('noc_out_ready', [1 0]), ...
+        struct('noc_out_valid', [1 0], 'noc_out_last', [1 0], 'noc_out_flit', [790106679 0]);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8452), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 0);
+
+    % Route traffic independently on the second endpoint.
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 16640, 'dat_i', 1), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 16640, 'dat_i', 4045641846), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct('noc_out_ready', [1 0]), ...
+        struct('noc_out_valid', [0 1], 'noc_out_last', [0 1], 'noc_out_flit', [0 4045641846]);
+    struct('noc_out_ready', [0 1]), ...
+        struct('noc_out_valid', [0 1], 'noc_out_last', [0 1], 'noc_out_flit', [0 4045641846]);
+
+    % Expose received packets only after LAST and read their length before their payload.
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [548866495028 0], 'noc_in_last', [0 0]), ...
+        struct('irq', 0, 'noc_in_ready', [1 1]);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 0);
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [522719796 0], 'noc_in_last', [1 0]), ...
+        struct('irq', 0, 'noc_in_ready', [1 1]);
+    struct('noc_in_valid', [0 1], 'noc_in_flit', [0 592419151308], 'noc_in_last', [0 1]), ...
+        struct('irq', 1, 'noc_out_valid', [0 0]);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8452), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 16644), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 2);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 3405648436);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 522719796);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 0);
+    struct(), ...
+        struct('irq', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 16640), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 16640), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 4008631756);
+    struct(), ...
+        struct('irq', 0);
+
+    % Apply backpressure to a full receive FIFO and resume after a read.
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1280 0], 'noc_in_last', [1 0]), ...
+        struct();
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1281 0], 'noc_in_last', [1 0]), ...
+        struct();
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1282 0], 'noc_in_last', [1 0]), ...
+        struct();
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1536 0], 'noc_in_last', [1 0]), ...
+        struct('noc_in_ready', [0 1]);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1280);
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1536 0], 'noc_in_last', [1 0]), ...
+        struct('noc_in_ready', [1 1]);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1281);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1282);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1536);
+
+    % Discard an oversized packet without changing an earlier completed packet.
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1792 0], 'noc_in_last', [1 0]), ...
+        struct();
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1809 0], 'noc_in_last', [0 0]), ...
+        struct();
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1826 0], 'noc_in_last', [0 0]), ...
+        struct();
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1843 0], 'noc_in_last', [0 0]), ...
+        struct('noc_in_ready', [0 1]);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1792);
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1843 0], 'noc_in_last', [0 0]), ...
+        struct();
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1860 0], 'noc_in_last', [1 0]), ...
+        struct();
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 0);
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [1877 0], 'noc_in_last', [1 0]), ...
+        struct();
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1877);
+
+    % Exercise bus-specific transfers and simultaneous network handshakes.
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 1), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 10485761), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 1), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 11534338, 'noc_out_ready', [1 0]), ...
+        struct('ack_o', 1, 'noc_out_valid', [1 0], 'noc_out_last', [1 0], 'noc_out_flit', [10485761 0]);
+    struct('noc_out_ready', [1 0]), ...
+        struct('noc_out_valid', [1 0], 'noc_out_last', [1 0], 'noc_out_flit', [11534338 0]);
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [2048 0], 'noc_in_last', [1 0]), ...
+        struct();
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448, 'noc_in_valid', [1 0], 'noc_in_last', [1 0], 'noc_in_flit', ...
+        [2049 0]), ...
+        struct('ack_o', 1, 'dat_o', 2048, 'noc_in_ready', [1 1]);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 1);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 2049);
+
+    % Reset with queued and partial packets.
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 1), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'we_i', 1, 'adr_i', 8448, 'dat_i', 4294906420), ...
+        struct('ack_o', 1, 'err_o', 0);
+    struct('noc_in_valid', [1 0], 'noc_in_flit', [61149 0], 'noc_in_last', [0 0]), ...
+        struct();
+    struct('rst_i', 1), ...
+        struct('noc_in_ready', [0 0], 'noc_out_valid', [0 0], 'irq', 0);
+    struct(), ...
+        struct('noc_in_ready', [1 1], 'noc_out_valid', [0 0], 'irq', 0);
+    struct('cyc_i', 1, 'stb_i', 1, 'adr_i', 8448), ...
+        struct('ack_o', 1, 'err_o', 0, 'dat_o', 0);
+};
+
+for cycle = 1:size(steps, 1)
+    actual = model.tick(steps{cycle, 1});
+    expected = steps{cycle, 2};
+    names = fieldnames(expected);
+    for k = 1:numel(names)
+        signal = names{k};
+        assert(isequal(uint64(actual.(signal)), uint64(expected.(signal))), ...
+            'Cycle %d: unexpected %s', cycle, signal);
+    end
+end
+
+fprintf('Wishbone MPI passed %d cycles.\n', size(steps, 1));

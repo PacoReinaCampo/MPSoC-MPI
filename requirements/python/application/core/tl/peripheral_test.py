@@ -1,21 +1,4 @@
 ###################################################################################
-##                                            __ _      _     _                  ##
-##                                           / _(_)    | |   | |                 ##
-##                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 ##
-##               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 ##
-##              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 ##
-##               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 ##
-##                  | |                                                          ##
-##                  |_|                                                          ##
-##                                                                               ##
-##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
-##                                                                               ##
-###################################################################################
-
-###################################################################################
-##                                                                               ##
 ## Copyright (c) 2022-2023 by the author(s)                                      ##
 ##                                                                               ##
 ## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
@@ -42,43 +25,356 @@
 ##                                                                               ##
 ###################################################################################
 
-import random
+"""Exercise the MPI register map and NoC handshakes over TileLink UL."""
 
-from scalar import peripheral_scalar_adder as scalar_adder
-from scalar import peripheral_scalar_subtractor as scalar_subtractor
-from scalar import peripheral_scalar_multiplier as scalar_multiplier
-from scalar import peripheral_scalar_divider as scalar_divider
+from pathlib import Path
+import sys
 
-def test_scalar_adder():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_adder.peripheral_scalar_adder(data_a_in, data_b_in) == data_a_in + data_b_in
-
-def test_scalar_subtractor():
-
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_subtractor.peripheral_scalar_subtractor(data_a_in, data_b_in) == data_a_in - data_b_in
-
-def test_scalar_multiplier():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_multiplier.peripheral_scalar_multiplier(data_a_in, data_b_in) == data_a_in * data_b_in
-
-def test_scalar_divider():
-  
-  data_a_in = random.random()
-  data_b_in = random.random()
-
-  assert scalar_divider.peripheral_scalar_divider(data_a_in, data_b_in) == data_a_in / data_b_in
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "library" / "core" / "tl"))
+from peripheral_design import PeripheralDesign
 
 
-test_scalar_adder()
-test_scalar_subtractor()
-test_scalar_multiplier()
-test_scalar_divider()
+def main():
+    model = PeripheralDesign(base_addr=0x100, endpoints=2, depth=3, flit_width=40)
+    # Each tuple drives one cycle and checks the listed outputs.
+    steps = [
+
+        # Reset and discover the mapped MPI endpoints.
+        (dict(reset=1),
+         dict(noc_in_ready=(0, 0), noc_out_valid=(0, 0), irq=0)),
+        (dict(),
+         dict(noc_in_ready=(1, 1), noc_out_valid=(0, 0), irq=0)),
+        (dict(a_valid=1, a_address=0x100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=2)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=2)),
+        (dict(a_valid=1, a_address=0x104, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=1, d_corrupt=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=1, d_corrupt=1)),
+        (dict(a_valid=1, a_address=0x100, a_opcode=0, a_source=7, a_data=1),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=1, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=1, d_corrupt=0)),
+        (dict(a_valid=1, a_address=0x2104, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(a_valid=1, a_address=0x2100, a_opcode=0, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=1, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=1, d_corrupt=0)),
+        (dict(a_valid=1, a_address=0x2100, a_opcode=0, a_source=7, a_data=4),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=1, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=1, d_corrupt=0)),
+        (dict(a_valid=1, a_address=0x2104, a_opcode=0, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+
+        # Publish a complete transmit packet and reject a length that exceeds available space.
+        (dict(a_valid=1, a_address=0x2100, a_opcode=0, a_source=7, a_data=2),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(a_valid=1, a_address=0x2100, a_opcode=0, a_source=7, a_data=0xa1b23456),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(),
+         dict(noc_out_valid=(0, 0))),
+        (dict(a_valid=1, a_address=0x2100, a_opcode=0, a_source=7, a_data=0xabcd5555),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(),
+         dict(noc_out_valid=(1, 0), noc_out_flit=(0xa1b23456, 0), noc_out_last=(0, 0))),
+        (dict(a_valid=1, a_address=0x2100, a_opcode=0, a_source=7, a_data=2),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=1, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=1, d_corrupt=0)),
+
+        # Hold the data packet while a discovery reply waits.
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x1f281234, 0), noc_in_last=(1, 0)),
+         dict(noc_out_valid=(1, 0), noc_out_flit=(0xa1b23456, 0), noc_in_ready=(1, 1))),
+        (dict(noc_in_flit=(0x1f281234, 0), noc_in_valid=(1, 0), noc_in_last=(1, 0)),
+         dict(noc_in_ready=(0, 1), noc_out_flit=(0xa1b23456, 0), noc_out_valid=(1, 0))),
+        (dict(noc_out_ready=(1, 0)),
+         dict(noc_out_valid=(1, 0), noc_out_last=(0, 0), noc_out_flit=(0xa1b23456, 0))),
+        (dict(noc_out_ready=(1, 0)),
+         dict(noc_out_valid=(1, 0), noc_out_last=(1, 0), noc_out_flit=(0xabcd5555, 0))),
+        (dict(noc_out_ready=(0, 0)),
+         dict(noc_out_valid=(1, 0), noc_out_last=(1, 0), noc_out_flit=(0x2f181237, 0))),
+        (dict(noc_out_ready=(1, 0)),
+         dict(noc_out_valid=(1, 0), noc_out_last=(1, 0), noc_out_flit=(0x2f181237, 0))),
+        (dict(a_valid=1, a_address=0x2104, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+
+        # Route traffic independently on the second endpoint.
+        (dict(a_valid=1, a_address=0x4100, a_opcode=0, a_source=7, a_data=1),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(a_valid=1, a_address=0x4100, a_opcode=0, a_source=7, a_data=0xf1239876),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(noc_out_ready=(1, 0)),
+         dict(noc_out_valid=(0, 1), noc_out_last=(0, 1), noc_out_flit=(0, 0xf1239876))),
+        (dict(noc_out_ready=(0, 1)),
+         dict(noc_out_valid=(0, 1), noc_out_last=(0, 1), noc_out_flit=(0, 0xf1239876))),
+
+        # Expose received packets only after LAST and read their length before their payload.
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x7fcafe1234, 0), noc_in_last=(0, 0)),
+         dict(irq=0, noc_in_ready=(1, 1))),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x1f281234, 0), noc_in_last=(1, 0)),
+         dict(irq=0, noc_in_ready=(1, 1))),
+        (dict(noc_in_valid=(0, 1), noc_in_flit=(0, 0x89eeeeddcc), noc_in_last=(0, 1)),
+         dict(irq=1, noc_out_valid=(0, 0))),
+        (dict(a_valid=1, a_address=0x2104, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(a_valid=1, a_address=0x4104, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=2)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=2)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0,
+             d_data=0xcafe1234)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0,
+             d_data=0xcafe1234)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0,
+             d_data=0x1f281234)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0,
+             d_data=0x1f281234)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(),
+         dict(irq=1)),
+        (dict(a_valid=1, a_address=0x4100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(a_valid=1, a_address=0x4100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0,
+             d_data=0xeeeeddcc)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0,
+             d_data=0xeeeeddcc)),
+        (dict(),
+         dict(irq=0)),
+
+        # Apply backpressure to a full receive FIFO and resume after a read.
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x500, 0), noc_in_last=(1, 0)),
+         dict()),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x501, 0), noc_in_last=(1, 0)),
+         dict()),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x502, 0), noc_in_last=(1, 0)),
+         dict()),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x600, 0), noc_in_last=(1, 0)),
+         dict(noc_in_ready=(0, 1))),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x500)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x500)),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x600, 0), noc_in_last=(1, 0)),
+         dict(noc_in_ready=(1, 1))),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x501)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x501)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x502)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x502)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x600)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x600)),
+
+        # Discard an oversized packet without changing an earlier completed packet.
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x700, 0), noc_in_last=(1, 0)),
+         dict()),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x711, 0), noc_in_last=(0, 0)),
+         dict()),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x722, 0), noc_in_last=(0, 0)),
+         dict()),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x733, 0), noc_in_last=(0, 0)),
+         dict(noc_in_ready=(0, 1))),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x700)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x700)),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x733, 0), noc_in_last=(0, 0)),
+         dict()),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x744, 0), noc_in_last=(1, 0)),
+         dict()),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0x755, 0), noc_in_last=(1, 0)),
+         dict()),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=1)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x755)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0x755)),
+
+        # Reset with queued and partial packets.
+        (dict(a_valid=1, a_address=0x2100, a_opcode=0, a_source=7, a_data=1),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(a_valid=1, a_address=0x2100, a_opcode=0, a_source=7, a_data=0xffff1234),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=0, d_size=2, d_source=7, d_denied=0, d_corrupt=0)),
+        (dict(noc_in_valid=(1, 0), noc_in_flit=(0xeedd, 0), noc_in_last=(0, 0)),
+         dict()),
+        (dict(reset=1),
+         dict(noc_in_ready=(0, 0), noc_out_valid=(0, 0), irq=0)),
+        (dict(),
+         dict(noc_in_ready=(1, 1), noc_out_valid=(0, 0), irq=0)),
+        (dict(a_valid=1, a_address=0x2100, a_source=7),
+         dict(a_ready=1)),
+        (dict(),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+        (dict(d_ready=1),
+         dict(a_ready=0, d_valid=1, d_opcode=1, d_size=2, d_source=7, d_denied=0, d_corrupt=0, d_data=0)),
+    ]
+
+    for cycle, (inputs, expected) in enumerate(steps, 1):
+        actual = model.tick(**inputs)
+        for signal, value in expected.items():
+            assert actual[signal] == value, (
+                f"Cycle {cycle}, {signal}: expected {value}, got {actual[signal]}"
+            )
+
+    print(f"TileLink UL MPI passed {len(steps)} cycles.")
+
+
+if __name__ == "__main__":
+    main()

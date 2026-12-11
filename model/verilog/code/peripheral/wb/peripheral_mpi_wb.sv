@@ -1,0 +1,460 @@
+// Cycle-based MPI packet endpoint model for Wishbone.
+// Port zero uses the least significant part of each NoC vector.
+// Each transfer uses VALID/READY. LAST terminates a packet.
+// SIZE is the usable capacity in flits of each transmit and receive FIFO.
+// The bus accesses the low 32 bits of each NoC flit. Transmit writes zero-extend.
+// The discovery register returns N. STATUS bits 0 and 1 report receive and transmit availability.
+// Writing the low byte of STATUS enables the endpoint in discovery replies.
+// An invalid transmit length or insufficient capacity returns a bus error.
+
+module peripheral_mpi_wb #(
+    parameter int N              = 1,
+    parameter int SIZE           = 16,
+    parameter int NOC_FLIT_WIDTH = 32,
+    parameter int WB_WORD_ADDRESSING = 0,
+    parameter logic [31:0] BASE_ADDR = 32'h00000000
+) (
+    input logic clk_i,
+    input logic rst_i,
+
+    // Level interrupt while a completed receive packet is available.
+    output logic irq,
+
+    // Wishbone bus interface.
+    input logic [31:0] adr_i,
+    input logic [31:0] dat_i,
+    input logic [3:0] sel_i,
+    input logic we_i,
+    input logic cyc_i,
+    input logic stb_i,
+    output logic [31:0] dat_o,
+    output logic ack_o,
+    output logic err_o,
+
+    // NoC packet interfaces.
+    output logic [N * NOC_FLIT_WIDTH - 1:0] noc_out_flit,
+    output logic [N - 1:0] noc_out_last,
+    output logic [N - 1:0] noc_out_valid,
+    input logic [N - 1:0] noc_out_ready,
+    input logic [N * NOC_FLIT_WIDTH - 1:0] noc_in_flit,
+    input logic [N - 1:0] noc_in_last,
+    input logic [N - 1:0] noc_in_valid,
+    output logic [N - 1:0] noc_in_ready
+);
+    typedef logic [31:0] word_t;
+
+    localparam int ENDPOINT_STRIDE = 8192;
+    localparam int WINDOW_SIZE = N * ENDPOINT_STRIDE + 8;
+    localparam int REG_DATA = 0;
+    localparam int REG_STATUS = 4;
+    localparam int RESP_OKAY = 0;
+    localparam int RESP_SLVERR = 2;
+    localparam int RESP_DECERR = 3;
+
+    typedef struct packed {
+        logic [SIZE-1:0][NOC_FLIT_WIDTH-1:0] tx_data, rx_data;
+        logic [SIZE-1:0] tx_last, rx_last;
+        int tx_rd, tx_wr, tx_count, tx_available, tx_left, tx_length;
+        int rx_rd, rx_wr, rx_count, rx_available, rx_partial, rx_remaining;
+        logic rx_discard, enabled;
+        logic data_locked, control_pending;
+        logic [NOC_FLIT_WIDTH-1:0] control_flit;
+    } endpoint_t;
+
+    typedef struct packed {
+        endpoint_t [N-1:0] endpoints;
+
+    } state_t;
+
+    typedef struct packed {
+        word_t data;
+        int err;
+    } result_t;
+
+    function automatic word_t word(input int n);
+        return word_t'(n);
+    endfunction
+
+    function automatic word_t shl(input word_t v, input int n);
+        return v << n;
+    endfunction
+
+    function automatic int pow2(input int n);
+        return 32'd1 << n;
+    endfunction
+
+    function automatic int field(input word_t v, input int lo, input int width);
+        return int'((v >> lo) & ((32'h1 << width) - 1));
+    endfunction
+
+    function automatic int bitval(input int n, input int k);
+        return (n >> k) & 1;
+    endfunction
+
+    function automatic bit has(input int n, input int k);
+        return bitval(n, k) == 1;
+    endfunction
+
+    function automatic word_t byte_mask(input int m);
+        word_t v;
+        v = word(0);
+        for (int k = 0; k < 4; k++) begin
+            if (has(m, k)) begin
+                v = (v | shl(word(255), (8 * k)));
+            end
+        end
+        return v;
+    endfunction
+
+    function automatic int iand(input int a, b);
+        return a & b;
+    endfunction
+
+    function automatic int lanes(input word_t addr, input int size);
+        int lo;
+        int n;
+        if (((size < 0) || (size > 2))) begin
+            return 0;
+        end
+        lo = field(addr, 0, 2);
+        n = pow2(size);
+        if ((iand(lo, (n - 1)) != 0)) begin
+            return 0;
+        end
+        return ((pow2(n) - 1) * pow2(lo));
+    endfunction
+
+    // The discovery word is at BASE_ADDR. Endpoint e begins at BASE_ADDR + 0x2000*(e+1).
+    // Each endpoint has DATA at +0 and STATUS/ENABLE at +4.
+    function automatic int decode(input word_t addr);
+        word_t delta;
+        int offset, reg_addr;
+        delta = addr - BASE_ADDR;
+        if (delta >= word(WINDOW_SIZE))
+            return -1;
+        offset = int'(delta & 32'hFFFFFFFC);
+        if (offset == 0)
+            return 0;
+        reg_addr = offset % ENDPOINT_STRIDE;
+        if (offset >= ENDPOINT_STRIDE && (reg_addr == REG_DATA || reg_addr == REG_STATUS))
+            return offset;
+        return -1;
+    endfunction
+
+    function automatic bit irq_active(input state_t s);
+        for (int e = 0; e < N; e++) begin
+            if (s.endpoints[e].rx_available != 0)
+                return 1;
+        end
+        return 0;
+    endfunction
+
+    function automatic bit use_control(input endpoint_t ep);
+        return ep.control_pending && !ep.data_locked;
+    endfunction
+
+    function automatic int rx_packet_length(input endpoint_t ep);
+        int i;
+        i = ep.rx_rd;
+        for (int length = 1; length <= SIZE; length++) begin
+            if (length > ep.rx_available)
+                return 0;
+            if (ep.rx_last[i])
+                return length;
+            i = (i + 1) % SIZE;
+        end
+        return 0;
+    endfunction
+
+    // Write a packet as its length followed by the payload words. Reserve its full
+    // space at the length write and publish it to the NoC only after the final word.
+    // Read DATA first for the length (zero if empty), then once per payload word.
+    task automatic access_reg(
+        inout state_t s,
+        input word_t addr,
+        input int wr,
+        input word_t data,
+        input int mask,
+        output result_t result
+    );
+        int offset, index, reg_addr, size_read;
+        endpoint_t ep;
+        result = '{data: '0, err: RESP_OKAY};
+        offset = decode(addr);
+        if (offset < 0) begin
+            result.err = RESP_DECERR;
+            return;
+        end
+        if (offset == 0) begin
+            if (wr == 0)
+                result.data = word(N) & byte_mask(mask);
+            else if (mask != 0)
+                result.err = RESP_SLVERR;
+            return;
+        end
+
+        index = offset / ENDPOINT_STRIDE - 1;
+        reg_addr = offset % ENDPOINT_STRIDE;
+        ep = s.endpoints[index];
+        if (reg_addr == REG_STATUS) begin
+            if (wr == 0) begin
+                result.data[0] = ep.rx_available != 0;
+                result.data[1] = ep.control_pending || ep.tx_available != 0;
+                result.data &= byte_mask(mask);
+            end else if ((mask & 1) != 0) begin
+                ep.enabled = 1;
+            end
+        end else if (wr != 0 && mask == 0) begin
+            return;
+        end else if (mask != 15) begin
+            result.err = RESP_SLVERR;
+        end else if (wr != 0) begin
+            if (ep.tx_left == 0) begin
+                if (data == 0 || data > word(SIZE - ep.tx_count)) begin
+                    result.err = RESP_SLVERR;
+                end else begin
+                    ep.tx_length = int'(data);
+                    ep.tx_left = ep.tx_length;
+                end
+            end else begin
+                for (int slot = 0; slot < SIZE; slot++) begin
+                    if (slot == ep.tx_wr) begin
+                        ep.tx_data[slot] = NOC_FLIT_WIDTH'(data);
+                        ep.tx_last[slot] = ep.tx_left == 1;
+                    end
+                end
+                ep.tx_wr = (ep.tx_wr + 1) % SIZE;
+                ep.tx_count++;
+                ep.tx_left--;
+                if (ep.tx_left == 0)
+                    ep.tx_available += ep.tx_length;
+            end
+        end else if (ep.rx_remaining == 0) begin
+            size_read = rx_packet_length(ep);
+            result.data = word(size_read);
+            ep.rx_remaining = size_read;
+        end else begin
+            result.data = word_t'(ep.rx_data[ep.rx_rd]);
+            ep.rx_rd = (ep.rx_rd + 1) % SIZE;
+            ep.rx_count--;
+            ep.rx_available--;
+            ep.rx_remaining--;
+        end
+        s.endpoints[index] = ep;
+    endtask
+
+    // A single-flit discovery request is reserved on each endpoint. Return the
+    // enabled bit, swap the five-bit node IDs, and set the response bit.
+    function automatic bit is_query(
+        input endpoint_t ep,
+        input logic [NOC_FLIT_WIDTH-1:0] flit,
+        input logic last
+    );
+        return ep.rx_partial == 0 && !ep.rx_discard && last &&
+               flit[26:24] == 3'b111 && !flit[0];
+    endfunction
+
+    function automatic logic [NOC_FLIT_WIDTH-1:0] query_reply(
+        input logic [NOC_FLIT_WIDTH-1:0] flit,
+        input bit enabled
+    );
+        logic [NOC_FLIT_WIDTH-1:0] reply;
+        reply = flit;
+        reply[31:27] = flit[23:19];
+        reply[23:19] = flit[31:27];
+        reply[1:0] = {enabled, 1'b1};
+        return reply;
+    endfunction
+
+    function automatic bit rx_ready(
+        input endpoint_t ep,
+        input bit valid,
+        input logic [NOC_FLIT_WIDTH-1:0] flit,
+        input bit last
+    );
+        if (valid && is_query(ep, flit, last))
+            return !ep.control_pending;
+        return ep.rx_discard || ep.rx_count < SIZE;
+    endfunction
+
+    // Network handshakes use the pre-edge state. Apply their effects to the same
+    // next state as the bus access so simultaneous enqueue/dequeue preserves counts.
+    task automatic tick_network(inout state_t s, input state_t old);
+        endpoint_t ep, prior;
+        logic [NOC_FLIT_WIDTH-1:0] incoming;
+        for (int e = 0; e < N; e++) begin
+            ep = s.endpoints[e];
+            prior = old.endpoints[e];
+            if (use_control(prior)) begin
+                if (noc_out_ready[e])
+                    ep.control_pending = 0;
+            end else if (prior.tx_available != 0) begin
+                // A waiting control reply may preempt only between data packets.
+                ep.data_locked = !(noc_out_ready[e] && prior.tx_last[prior.tx_rd]);
+                if (noc_out_ready[e]) begin
+                    ep.tx_rd = (ep.tx_rd + 1) % SIZE;
+                    ep.tx_count--;
+                    ep.tx_available--;
+                end
+            end
+
+            incoming = noc_in_flit[e*NOC_FLIT_WIDTH +: NOC_FLIT_WIDTH];
+            if (noc_in_valid[e] && rx_ready(prior, 1, incoming, noc_in_last[e])) begin
+                if (is_query(prior, incoming, noc_in_last[e])) begin
+                    ep.control_pending = 1;
+                    ep.control_flit = query_reply(incoming, prior.enabled);
+                end else if (prior.rx_discard) begin
+                    ep.rx_discard = !noc_in_last[e];
+                end else if (prior.rx_partial == SIZE - 1 && !noc_in_last[e]) begin
+                    // Roll back only the incomplete packet and drain through LAST.
+                    ep.rx_wr = (ep.rx_wr + SIZE - prior.rx_partial) % SIZE;
+                    ep.rx_count -= prior.rx_partial;
+                    ep.rx_partial = 0;
+                    ep.rx_discard = 1;
+                end else begin
+                    for (int slot = 0; slot < SIZE; slot++) begin
+                        if (slot == ep.rx_wr) begin
+                            ep.rx_data[slot] = incoming;
+                            ep.rx_last[slot] = noc_in_last[e];
+                        end
+                    end
+                    ep.rx_wr = (ep.rx_wr + 1) % SIZE;
+                    ep.rx_count++;
+                    ep.rx_partial++;
+                    if (noc_in_last[e]) begin
+                        ep.rx_available += ep.rx_partial;
+                        ep.rx_partial = 0;
+                    end
+                end
+            end
+            s.endpoints[e] = ep;
+        end
+    endtask
+
+    function automatic state_t reset_state();
+        return '0;
+    endfunction
+
+    state_t q, next_state;
+
+    // Validate the complete MPI register window.
+    initial begin
+        assert (BASE_ADDR[1:0] == 2'b00)
+            else $fatal(1, "BASE_ADDR must be word aligned");
+        assert (33'(BASE_ADDR) + 33'(WINDOW_SIZE) <= 33'h100000000)
+            else $fatal(1, "MPI register window exceeds the address space");
+        assert (WB_WORD_ADDRESSING == 0 || WB_WORD_ADDRESSING == 1)
+            else $fatal(1, "WB_WORD_ADDRESSING must be 0 or 1");
+        assert (N >= 1 && N <= 127)
+            else $fatal(1, "N must be between 1 and 127");
+        assert (SIZE >= 1)
+            else $fatal(1, "SIZE must be positive");
+        assert (NOC_FLIT_WIDTH >= 32)
+            else $fatal(1, "NOC_FLIT_WIDTH must be at least 32");
+    end
+
+    // Expose only committed packets. Keep the selected flit stable until READY.
+    always_comb begin
+        noc_out_flit = '0;
+        noc_out_last = '0;
+        noc_out_valid = '0;
+        noc_in_ready = '0;
+        if (rst_i == 1'b0) begin
+            for (int e = 0; e < N; e++) begin
+                noc_in_ready[e] = rx_ready(q.endpoints[e], noc_in_valid[e],
+                    noc_in_flit[e*NOC_FLIT_WIDTH +: NOC_FLIT_WIDTH], noc_in_last[e]);
+                if (use_control(q.endpoints[e])) begin
+                    noc_out_flit[e*NOC_FLIT_WIDTH +: NOC_FLIT_WIDTH] = q.endpoints[e].control_flit;
+                    noc_out_last[e] = 1'b1;
+                    noc_out_valid[e] = 1'b1;
+                end else if (q.endpoints[e].tx_available != 0) begin
+                    noc_out_flit[e*NOC_FLIT_WIDTH +: NOC_FLIT_WIDTH] =
+                        q.endpoints[e].tx_data[q.endpoints[e].tx_rd];
+                    noc_out_last[e] = q.endpoints[e].tx_last[q.endpoints[e].tx_rd];
+                    noc_out_valid[e] = 1'b1;
+                end
+            end
+        end
+    end
+
+    // Drive bus and interrupt outputs and compute the next state from the current clock cycle.
+    always_comb begin : next_logic
+        state_t s;
+        result_t res;
+        word_t addr;
+        bit valid;
+        int p_rst_i;
+        int p_irq;
+        word_t p_adr_i;
+        word_t p_dat_i;
+        int p_sel_i;
+        int p_we_i;
+        int p_cyc_i;
+        int p_stb_i;
+        word_t p_dat_o;
+        int p_ack_o;
+        int p_err_o;
+
+        p_rst_i = int'(rst_i);
+        p_irq = 0;
+        p_adr_i = adr_i;
+        p_dat_i = dat_i;
+        p_sel_i = int'(sel_i);
+        p_we_i = int'(we_i);
+        p_cyc_i = int'(cyc_i);
+        p_stb_i = int'(stb_i);
+        p_dat_o = word(0);
+        p_ack_o = 0;
+        p_err_o = 0;
+        s = q;
+        res.data = word(0);
+        res.err = RESP_OKAY;
+        if ((p_rst_i == 1)) begin
+            s = reset_state();
+        end else begin
+            p_irq = int'(irq_active(s));
+
+            // Classic Wishbone: ACK or ERR terminates the selected transfer at the edge.
+            if (((p_cyc_i == 1) && (p_stb_i == 1))) begin
+                addr = p_adr_i;
+                res.err = RESP_SLVERR;
+                res.data = word(0);
+                valid = 1'b1;
+                // Convert a word address to bytes and reject overflow.
+                if ((WB_WORD_ADDRESSING == 1)) begin
+                    if ((field(addr, 30, 2) != 0)) begin
+                        valid = 1'b0;
+                    end
+                    addr = shl(addr, 2);
+                end
+                if ((valid && (lanes(addr, 2) != 0))) begin
+                    access_reg(s, addr, p_we_i, p_dat_i, p_sel_i, res);
+                end
+                p_dat_o = res.data;
+                if ((res.err == RESP_OKAY)) begin
+                    p_ack_o = 1;
+                end else begin
+                    p_err_o = 1;
+                end
+            end
+
+            // Advance all NoC interfaces after the bus access.
+            tick_network(s, q);
+        end
+
+        // Publish the updated state and interface outputs.
+        next_state = s;
+        irq = (p_irq != 0);
+        dat_o = p_dat_o;
+        ack_o = (p_ack_o != 0);
+        err_o = (p_err_o != 0);
+    end
+
+    // Commit the next state on the clock edge and apply the interface reset.
+    always_ff @(posedge clk_i) begin
+        if (rst_i == 1'b1)
+            q <= reset_state();
+        else
+            q <= next_state;
+    end
+endmodule
