@@ -1,78 +1,45 @@
-digraph behavioral_state_axi4 {
-  node [shape = circle, style=filled, fillcolor=lightblue];
+digraph "APB4_MPI_State machine diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="APB4 MPI | State machine diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+subgraph cluster_bus { label="Configuration target: AMBA APB4"; color="#AABBCD"; style=rounded;
+bus_IDLE [label="IDLE"];
+bus_SETUP [label="SETUP"];
+bus_ACCESS [label="ACCESS"];
+bus_IDLE -> bus_SETUP [label="PSEL & !PENABLE"];
+bus_SETUP -> bus_ACCESS [label="PSEL & PENABLE"];
+bus_ACCESS -> bus_ACCESS [label="!PREADY"];
+bus_ACCESS -> bus_IDLE [label="PREADY / complete once"];
+}
+subgraph cluster_tx { label="Transmit engine"; color="#AABBCD"; style=rounded;
+tx_IDLE [label="IDLE"];
+tx_PENDING [label="PENDING"];
+tx_IDLE -> tx_PENDING [label="valid SEND / snapshot"];
+tx_PENDING -> tx_PENDING [label="!ready / hold message"];
+tx_PENDING -> tx_IDLE [label="valid & ready / TX_DONE"];
+}
+subgraph cluster_rx { label="Receive engine"; color="#AABBCD"; style=rounded;
+rx_IDLE [label="IDLE"];
+rx_POSTED [label="POSTED"];
+rx_RESULT [label="RESULT"];
+rx_IDLE -> rx_POSTED [label="valid POST_RECV / snapshot filter"];
+rx_POSTED -> rx_POSTED [label="no eligible entry"];
+rx_POSTED -> rx_RESULT [label="oldest match / dequeue, RX_DONE"];
+rx_RESULT -> rx_RESULT [label="read / no mutation"];
+rx_RESULT -> rx_IDLE [label="RELEASE_RX"];
+}
+subgraph cluster_mb { label="Mailbox occupancy"; color="#AABBCD"; style=rounded;
+mb_EMPTY [label="EMPTY"];
+mb_PARTIAL [label="PARTIAL"];
+mb_FULL [label="FULL"];
+mb_EMPTY -> mb_PARTIAL [label="enqueue"];
+mb_PARTIAL -> mb_FULL [label="enqueue to depth"];
+mb_PARTIAL -> mb_EMPTY [label="match last entry"];
+mb_FULL -> mb_PARTIAL [label="match removes entry"];
+mb_PARTIAL -> mb_PARTIAL [label="enqueue or remove; remains partial"];
+mb_FULL -> mb_FULL [label="no match / ready=0"];
+mb_EMPTY -> mb_EMPTY [label="no incoming message"];
+}
+contract [label="Reset -> bus idle/decode, TX IDLE, RX IDLE, mailbox EMPTY.\nAligned word access; byte strobes on writes; commit only at PSEL & PENABLE & PREADY. PSLVERR on invalid access.\nTruncation still creates RESULT and RX_DONE plus ERROR.\nIndependent TX/RX; new posted filter matches from next edge.\nIngress ready uses pre-edge occupancy; full mailbox does not bypass.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
 
-  // Estados
-  IDLE [label="IDLE"];
-  READ_ADDRESS_PHASE [label="READ ADDRESS\nPHASE"];
-  WRITE_ADDRESS_PHASE [label="WRITE ADDRESS\nPHASE"];
-  READ_DATA_PHASE [label="READ DATA\nPHASE"];
-  WRITE_DATA_PHASE [label="WRITE DATA\nPHASE"];
-  RESPONSE [label="RESPONSE"];
-  ERROR [label="ERROR"];
-
-  // Transiciones
-  IDLE -> READ_ADDRESS_PHASE [label="Read\nAddress\nRequest"];
-  IDLE -> WRITE_ADDRESS_PHASE [label="Write\nAddress\nRequest"];
-  READ_ADDRESS_PHASE -> READ_DATA_PHASE [label="Read\nAddress\nAcknowledge"];
-  READ_ADDRESS_PHASE -> ERROR [label="Read\nAddress\nError"];
-  WRITE_ADDRESS_PHASE -> WRITE_DATA_PHASE [label="Write\nAddress\nAcknowledge"];
-  WRITE_ADDRESS_PHASE -> ERROR [label="Write\nAddress\nError"];
-  READ_DATA_PHASE -> RESPONSE [label="Read\nAcknowledge"];
-  READ_DATA_PHASE -> ERROR [label="Read\nError"];
-  WRITE_DATA_PHASE -> RESPONSE [label="Write\nAcknowledge"];
-  WRITE_DATA_PHASE -> ERROR [label="Write\nError"];
-  RESPONSE -> IDLE [label="Reset"];
-  ERROR -> IDLE [label="Reset"];
-
-  // Subestados de la fase de dirección de lectura
-  subgraph cluster_read_address_phase {
-    label = "READ ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_READ_ADDRESS [label="WAIT"];
-    READ_ADDRESS_REQUEST [label="READ ADDRESS\nREQUEST"];
-    WAIT_READ_ADDRESS -> READ_ADDRESS_REQUEST [label="Start"];
-    READ_ADDRESS_REQUEST -> READ_ADDRESS_PHASE [label="Address\nRequest"];
-    READ_ADDRESS_PHASE -> WAIT_READ_ADDRESS [label="Reset"];
-  }
-
-  // Subestados de la fase de dirección de escritura
-  subgraph cluster_write_address_phase {
-    label = "WRITE ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_WRITE_ADDRESS [label="WAIT"];
-    WRITE_ADDRESS_REQUEST [label="WRITE ADDRESS\nREQUEST"];
-    WAIT_WRITE_ADDRESS -> WRITE_ADDRESS_REQUEST [label="Start"];
-    WRITE_ADDRESS_REQUEST -> WRITE_ADDRESS_PHASE [label="Address\nRequest"];
-    WRITE_ADDRESS_PHASE -> WAIT_WRITE_ADDRESS [label="Reset"];
-  }
-
-  // Subestados de la fase de datos de lectura
-  subgraph cluster_read_data_phase {
-    label = "READ DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_READ_DATA [label="WAIT"];
-    DATA_REQUEST [label="READ DATA\nREQUEST"];
-    WAIT_READ_DATA -> DATA_REQUEST [label="Start"];
-    DATA_REQUEST -> READ_DATA_PHASE [label="Data\nRequest"];
-    READ_DATA_PHASE -> WAIT_READ_DATA [label="Reset"];
-  }
-
-  // Subestados de la fase de datos de escritura
-  subgraph cluster_write_data_phase {
-    label = "WRITE DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_WRITE_DATA [label="WAIT"];
-    DATA_RESPONSE [label="WRITE DATA\nREQUEST"];
-    WAIT_WRITE_DATA -> DATA_RESPONSE [label="Start"];
-    DATA_RESPONSE -> WRITE_DATA_PHASE [label="Data\nRequest"];
-    WRITE_DATA_PHASE -> WAIT_WRITE_DATA [label="Reset"];
-  }
 }

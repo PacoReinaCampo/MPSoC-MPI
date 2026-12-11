@@ -1,64 +1,44 @@
-digraph behavioral_state_wb {
-  node [shape = circle, style=filled, fillcolor=lightblue];
-  
-  // Estados
-  IDLE [label="IDLE"];
-  ADDRESS_PHASE [label="ADDRESSESS\nPHASE"];
-  DATA_PHASE [label="DATA\nPHASE"];
-  ACK_PHASE [label="ACKNOWLEDGE\nPHASE"];
-  ERROR [label="ERROR"];
+digraph "WB_MPI_State machine diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="WB MPI | State machine diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+subgraph cluster_bus { label="Configuration target: Wishbone B4 Classic"; color="#AABBCD"; style=rounded;
+bus_IDLE [label="IDLE"];
+bus_ACTIVE [label="ACTIVE"];
+bus_IDLE -> bus_ACTIVE [label="CYC_I & STB_I"];
+bus_ACTIVE -> bus_ACTIVE [label="wait, CYC & STB"];
+bus_ACTIVE -> bus_IDLE [label="ACK or ERR / finish"];
+bus_ACTIVE -> bus_IDLE [label="!CYC or !STB / cancel before termination"];
+}
+subgraph cluster_tx { label="Transmit engine"; color="#AABBCD"; style=rounded;
+tx_IDLE [label="IDLE"];
+tx_PENDING [label="PENDING"];
+tx_IDLE -> tx_PENDING [label="valid SEND / snapshot"];
+tx_PENDING -> tx_PENDING [label="!ready / hold message"];
+tx_PENDING -> tx_IDLE [label="valid & ready / TX_DONE"];
+}
+subgraph cluster_rx { label="Receive engine"; color="#AABBCD"; style=rounded;
+rx_IDLE [label="IDLE"];
+rx_POSTED [label="POSTED"];
+rx_RESULT [label="RESULT"];
+rx_IDLE -> rx_POSTED [label="valid POST_RECV / snapshot filter"];
+rx_POSTED -> rx_POSTED [label="no eligible entry"];
+rx_POSTED -> rx_RESULT [label="oldest match / dequeue, RX_DONE"];
+rx_RESULT -> rx_RESULT [label="read / no mutation"];
+rx_RESULT -> rx_IDLE [label="RELEASE_RX"];
+}
+subgraph cluster_mb { label="Mailbox occupancy"; color="#AABBCD"; style=rounded;
+mb_EMPTY [label="EMPTY"];
+mb_PARTIAL [label="PARTIAL"];
+mb_FULL [label="FULL"];
+mb_EMPTY -> mb_PARTIAL [label="enqueue"];
+mb_PARTIAL -> mb_FULL [label="enqueue to depth"];
+mb_PARTIAL -> mb_EMPTY [label="match last entry"];
+mb_FULL -> mb_PARTIAL [label="match removes entry"];
+mb_PARTIAL -> mb_PARTIAL [label="enqueue or remove; remains partial"];
+mb_FULL -> mb_FULL [label="no match / ready=0"];
+mb_EMPTY -> mb_EMPTY [label="no incoming message"];
+}
+contract [label="Reset -> bus idle/decode, TX IDLE, RX IDLE, mailbox EMPTY.\nClassic single transfer; byte-addressed aligned word; SEL_I byte enables. ACK/ERR mutually exclusive; one commit per termination; aborted cycle has no uncommitted effect.\nTruncation still creates RESULT and RX_DONE plus ERROR.\nIndependent TX/RX; new posted filter matches from next edge.\nIngress ready uses pre-edge occupancy; full mailbox does not bypass.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
 
-  // Transiciones
-  IDLE -> ADDRESS_PHASE [label="Address\nRequest"];
-  ADDRESS_PHASE -> DATA_PHASE [label="Address\nAcknowledge"];
-  ADDRESS_PHASE -> ERROR [label="Address\nError"];
-  DATA_PHASE -> ACK_PHASE [label="Data\nAcknowledge"];
-  DATA_PHASE -> ERROR [label="Data\nError"];
-  ACK_PHASE -> IDLE [label="ACK"];
-  ACK_PHASE -> ERROR [label="ACK\nError"];
-  ERROR -> IDLE [label="Reset"];
-
-  // Subestados de la fase de datos
-  subgraph cluster_data_phase {
-    label = " DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT [label="WAIT"];
-    WRITE [label="WRITE"];
-    READ [label="READ"];
-    ERROR -> WAIT [label="Reset"];
-    DATA_PHASE -> WAIT [label="Start"];
-    WAIT -> WRITE [label="Write\nRequest"];
-    WAIT -> READ [label="Read\nRequest"];
-    WRITE -> WAIT [label="Write\nAcknowledge"];
-    READ -> WAIT [label="Read\nAcknowledge"];
-  }
-
-  // Subestados de la fase de dirección
-  subgraph cluster_address_phase {
-    label = " ADDRESS PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_ADDRESS [label="WAIT"];
-    ADDRESS [label="ADDRESSESS"];
-    ERROR -> WAIT_ADDRESS [label="Reset"];
-    ADDRESS_PHASE -> WAIT_ADDRESS [label="Start"];
-    WAIT_ADDRESS -> ADDRESS [label="Address\nRequest"];
-    ADDRESS -> ADDRESS_PHASE [label="Address\nAcknowledge"];
-  }
-
-  // Subestados de la fase de ACK
-  subgraph cluster_ack_phase {
-    label = " DATA PHASE";
-    style = rounded;
-    color = lightgrey;
-    node [shape=ellipse, style=filled, fillcolor=lightgrey];
-    WAIT_ACK [label="WAIT"];
-    ACK [label="ACKNOWLEDGE"];
-    ERROR -> WAIT_ACK [label="Reset"];
-    ACK_PHASE -> WAIT_ACK [label="Start"];
-    WAIT_ACK -> ACK [label="ACK"];
-  }
 }

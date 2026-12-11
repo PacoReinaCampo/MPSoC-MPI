@@ -1,22 +1,35 @@
-digraph finite_state_machine {
-	fontname="Helvetica,Arial,sans-serif"
-	node [fontname="Helvetica,Arial,sans-serif"]
-	edge [fontname="Helvetica,Arial,sans-serif"]
-	rankdir=LR;
-	node [shape = doublecircle]; 0 3 4 8;
-	node [shape = circle];
-	0 -> 2 [label = "SS(B)"];
-	0 -> 1 [label = "SS(S)"];
-	1 -> 3 [label = "S($end)"];
-	2 -> 6 [label = "SS(b)"];
-	2 -> 5 [label = "SS(a)"];
-	2 -> 4 [label = "S(A)"];
-	5 -> 7 [label = "S(b)"];
-	5 -> 5 [label = "S(a)"];
-	6 -> 6 [label = "S(b)"];
-	6 -> 5 [label = "S(a)"];
-	7 -> 8 [label = "S(b)"];
-	7 -> 5 [label = "S(a)"];
-	8 -> 6 [label = "S(b)"];
-	8 -> 5 [label = "S(a)"];
+digraph "TL_MPI_Composite structure diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="TL MPI | Composite structure diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+cpu [label="cpu : Processor"];
+peer [label="fabric : OrderedMessageFabric"];
+rst [label="clock / reset",shape=plaintext];
+irqout [label="irq : out bit",shape=plaintext];
+subgraph cluster_instance { label="mpi : MPIEndpoint [rank r]"; color="#AABBCD"; style=rounded;
+pbus [label="busPort : TLTarget\na_valid a_ready a_opcode a_param a_size a_source a_address a_mask a_data a_corrupt\nd_valid d_ready d_opcode d_param d_size d_source d_sink d_denied d_data d_corrupt",fontsize=9];
+bank [label="regs : RegisterBank\n32-bit little-endian"];
+tx [label="tx : TransmitEngine\npending[0..1]"];
+out [label="txPort : MessageLink\nvalid, ready, src,dst,tag,count,data"];
+inp [label="rxPort : MessageLink\nvalid, ready, src,dst,tag,count,data"];
+mb [label="mailbox : Message[0..4]\narrival order"];
+rx [label="rx : ReceiveEngine\nfilter / stable result"];
+irq [label="events : EventController\nirq_enable, irq_status"];
+pbus -> bank [label="read/write/mask",dir=both];
+bank -> tx [label="SEND / staged data"];
+tx -> out [label="snapshot",dir=both];
+inp -> mb [label="enqueue",dir=both];
+mb -> rx [label="scan & remove match",dir=both];
+bank -> rx [label="POST_RECV / RELEASE_RX",dir=both];
+tx -> irq [label="TX_DONE"];
+rx -> irq [label="RX_DONE / ERROR"];
+bank -> irq [label="W1C / enable / ERROR",dir=both];
+}
+cpu -> pbus [label="MMIO",dir=both];
+out -> peer [label="tx message",dir=both];
+peer -> inp [label="rx message",dir=both];
+irq -> irqout [label="level"];
+rst -> bank [label="clock/reset to all parts",style=dashed];
+n [label="Single beat, aligned size=2; Get (4), PutFullData (0), PutPartialData (1). One outstanding; echo source and size; stable D under stall. Invalid supported request denied (Get: corrupt data). No coherent channels or multibeat.\nPhysical message link is independent of the host bus.\nAll sequential parts use one clock; reset coordinated with fabric.",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+
 }

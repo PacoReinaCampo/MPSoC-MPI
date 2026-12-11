@@ -1,22 +1,69 @@
-digraph finite_state_machine {
-	fontname="Helvetica,Arial,sans-serif"
-	node [fontname="Helvetica,Arial,sans-serif"]
-	edge [fontname="Helvetica,Arial,sans-serif"]
-	rankdir=LR;
-	node [shape = doublecircle]; 0 3 4 8;
-	node [shape = circle];
-	0 -> 2 [label = "SS(B)"];
-	0 -> 1 [label = "SS(S)"];
-	1 -> 3 [label = "S($end)"];
-	2 -> 6 [label = "SS(b)"];
-	2 -> 5 [label = "SS(a)"];
-	2 -> 4 [label = "S(A)"];
-	5 -> 7 [label = "S(b)"];
-	5 -> 5 [label = "S(a)"];
-	6 -> 6 [label = "S(b)"];
-	6 -> 5 [label = "S(a)"];
-	7 -> 8 [label = "S(b)"];
-	7 -> 5 [label = "S(a)"];
-	8 -> 6 [label = "S(b)"];
-	8 -> 5 [label = "S(a)"];
+digraph "BB_MPI_Activity diagram" {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="BB MPI | Activity diagram"];
+ node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
+ edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
+start [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
+access [label="Decode openMSP430 BackBone access"];
+ok [label="Access valid?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+cmd [label="COMMAND write?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+normal [label="Read snapshot or merge enabled bytes"];
+op [label="Opcode?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+send [label="Validate TX_DEST, TX_TAG, TX_COUNT\nand !TX_BUSY"];
+post [label="Validate source/tag/capacity\nand !RX_POSTED && !RX_VALID"];
+rel [label="RX_VALID?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+snap [label="Snapshot staged message; TX_BUSY=1"];
+filter [label="Snapshot filter; RX_POSTED=1"];
+release [label="Release held result; RX_VALID=0"];
+bad [label="Latch ERROR and ERROR_CODE;\nno rejected operation mutation"];
+complete [label="Finish MMIO access (not message completion)"];
+end [label="",shape=doublecircle,width=.2,height=.2,label="",fillcolor="#40566D",fixedsize=true];
+start -> access [label=""];
+access -> ok [label=""];
+ok -> cmd [label="yes"];
+ok -> bad [label="no"];
+cmd -> normal [label="no"];
+cmd -> op [label="yes"];
+op -> send [label="SEND"];
+op -> post [label="POST_RECV"];
+op -> rel [label="RELEASE_RX"];
+op -> bad [label="invalid"];
+op -> complete [label="zero"];
+send -> snap [label="valid"];
+send -> bad [label="invalid"];
+post -> filter [label="valid"];
+post -> bad [label="invalid"];
+rel -> release [label="yes"];
+rel -> bad [label="no"];
+normal -> complete [label=""];
+snap -> complete [label=""];
+filter -> complete [label=""];
+release -> complete [label=""];
+bad -> complete [label=""];
+complete -> end [label=""];
+subgraph cluster_async { label="Concurrent hardware activity (each clock)"; color="#AABBCD"; style=rounded;
+tx [label="TX_BUSY && fabric ready?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+td [label="Transfer snapshot; clear TX_BUSY; TX_DONE"];
+rx [label="Incoming valid && mailbox not full?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+enq [label="Append complete message"];
+match [label="Posted receive and eligible entry?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+copy [label="Remove oldest eligible; copy min(count,capacity);\nzero remaining result words; latch actual metadata; RX_DONE"];
+tr [label="Truncated?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
+err [label="Set ERROR / TRUNCATED"];
+irq [label="Update sticky events and IRQ"];
+tx -> td [label="yes"];
+tx -> irq [label="no"];
+td -> irq [label=""];
+rx -> enq [label="yes"];
+rx -> irq [label="no"];
+enq -> irq [label=""];
+match -> copy [label="yes"];
+match -> irq [label="no"];
+copy -> tr [label=""];
+tr -> err [label="yes"];
+tr -> irq [label="no"];
+err -> irq [label=""];
+}
+rules [label="16-bit word address; byte address=2*PER_ADDR. Combinational non-destructive reads; synchronous writes, no wait/error response. Unselected output zero. In-window invalid accesses set ERROR; no state mutation otherwise.\nMatch uses pre-edge mailbox entries; append and removal may coexist.\nEligible = (source==ANY_SOURCE or source==msg.src) and (tag==ANY_TAG or tag==msg.tag).\nChoose lowest arrival index among eligible entries; preserve other entries in order.\nRX result reports original count; copy min(count,capacity), discard excess.\nIRQ = OR(IRQ_STATUS & IRQ_ENABLE).",shape=note,style=filled,fillcolor="#FFF5DB",fontsize=9];
+complete -> tx [label="independent progress",style=dashed];
+
 }
