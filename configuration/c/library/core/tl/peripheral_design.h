@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,16 +24,86 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-#include <stdio.h>
-#include <stdlib.h>
+#ifndef MPSOC_MPI_TL_PERIPHERAL_DESIGN_H
+#define MPSOC_MPI_TL_PERIPHERAL_DESIGN_H
 
-#define SIZE_IN 3
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#define SIZE_I_IN 3
-#define SIZE_J_IN 3
-#define SIZE_K_IN 3
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-double peripheral_scalar_adder(double, double);
-double peripheral_scalar_subtractor(double, double);
-double peripheral_scalar_multiplier(double, double);
-double peripheral_scalar_divider(double, double);
+typedef enum {
+    PERIPHERAL_OK = 0,
+    PERIPHERAL_ACCESS_ERROR = 2,
+    PERIPHERAL_DECODE_ERROR = 3,
+    PERIPHERAL_TIMEOUT = 4
+} peripheral_status;
+
+/* Options supplied when allocating an independent model instance. */
+typedef struct {
+    uint32_t base_addr;
+    unsigned wait_states, id_width, timeout;
+    bool word_addressed;
+    unsigned endpoints, flit_width;
+    size_t depth;
+} peripheral_config;
+
+typedef struct peripheral_design peripheral_design;
+
+/* Packet length and payload share the DATA register. STATUS enables discovery replies. */
+enum peripheral_register {
+    MPI_ENDPOINT_STRIDE = 0x2000,
+    MPI_DATA = 0,
+    MPI_STATUS = 4,
+    PERIPHERAL_MAX_ENDPOINTS = 127
+};
+typedef struct {
+    bool in_valid, in_last, out_ready;
+    uint64_t in_flit;
+} peripheral_noc_input;
+typedef struct {
+    bool in_ready, out_valid, out_last;
+    uint64_t out_flit;
+} peripheral_noc_output;
+
+/* TileLink UL A opcodes are 0 (PutFullData), 1 (PutPartialData) and 4 (Get). */
+typedef struct {
+    bool reset, a_valid, a_corrupt, d_ready;
+    uint32_t a_address, a_data;
+    unsigned a_opcode, a_param, a_size, a_source, a_mask;
+    /* NULL supplies inactive signals for all configured endpoints. */
+    const peripheral_noc_input *noc;
+
+} peripheral_input;
+typedef struct {
+    bool a_ready, d_valid, d_denied, d_corrupt;
+    uint32_t d_data;
+    unsigned d_opcode, d_param, d_size, d_source, d_sink;
+
+    bool irq;
+    peripheral_noc_output noc[PERIPHERAL_MAX_ENDPOINTS];
+} peripheral_output;
+
+/* Create a zero-initialized model from validated options. NULL selects defaults. */
+peripheral_config peripheral_defaults(void);
+peripheral_design *peripheral_create(const peripheral_config *config);
+void peripheral_destroy(peripheral_design *model);
+
+/* Return outputs sampled on this cycle and then advance model state. */
+peripheral_output peripheral_tick(peripheral_design *model, peripheral_input input);
+
+/* Perform a blocking 1-, 2- or 4-byte bus access with right-justified data. */
+peripheral_status peripheral_transfer(peripheral_design *model, bool write, uint32_t offset,
+                                      unsigned bytes, uint32_t *value);
+
+/* Inspect a full MMIO word without side effects or advancing the model. */
+peripheral_status peripheral_peek(peripheral_design *model, uint32_t address, uint32_t *value);
+uint64_t peripheral_cycle(const peripheral_design *model);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* MPSOC_MPI_TL_PERIPHERAL_DESIGN_H */

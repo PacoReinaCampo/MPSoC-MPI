@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,42 +24,71 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-#include <cassert>
-#include <iostream>
-#include <random>
+#include "../../../library/core/axi4/peripheral_design.hpp"
 
-#include "../../../library/bfm/ahb4/peripheral_design.hpp"
+#include <cstdio>
+#include <cstdlib>
+#include <stdexcept>
 
-using namespace std;
+using namespace mpsoc::mpi::axi4;
 
-int main() {
+#define CHECK(expression)                                                                          \
+    do {                                                                                           \
+        if (!(expression)) {                                                                       \
+            std::fprintf(stderr, "%s:%d: %s\n", "MPI / AXI4", __LINE__, #expression);              \
+            return EXIT_FAILURE;                                                                   \
+        }                                                                                          \
+    } while (0)
 
-  std::random_device rd;
-  std::mt19937 gen(rd());
-  std::uniform_real_distribution<double> dis(0.0, 1.0);
+int main()
+{
+    bool rejected = false;
+    try {
+        auto invalid_config = PeripheralDesign::defaults();
+        invalid_config.base_addr |= 1;
+        PeripheralDesign invalid(invalid_config);
+    } catch (const std::invalid_argument &) {
+        rejected = true;
+    }
+    CHECK(rejected);
 
-  double data_a_in = dis(gen);
-  double data_b_in = dis(gen);
+    const Config config = PeripheralDesign::defaults();
+    PeripheralDesign model(config);
+    Input idle{};
+    std::uint32_t value;
 
-  double data_out;
+    CHECK(model.cycle() == 0);
+    idle.reset = true;
+    model.tick(idle);
+    idle.reset = false;
+    CHECK(model.cycle() == 1);
 
-  ScalarArithmetic Arithmetic;
+    CHECK(model.transfer(false, 0, 4, value) == PERIPHERAL_OK);
+    CHECK(value == config.endpoints);
+    value = 2;
+    CHECK(model.transfer(true, MPI_ENDPOINT_STRIDE, 4, value) == PERIPHERAL_OK);
+    value = UINT32_C(0x12345678);
+    CHECK(model.transfer(true, MPI_ENDPOINT_STRIDE, 4, value) == PERIPHERAL_OK);
+    CHECK(!model.tick(idle).noc[0].out_valid);
+    ++value;
+    CHECK(model.transfer(true, MPI_ENDPOINT_STRIDE, 4, value) == PERIPHERAL_OK);
+    NoCInput &net = idle.noc.front();
+    Output out = model.tick(idle);
+    CHECK(out.noc[0].out_valid && !out.noc[0].out_last && out.noc[0].out_flit == value - 1);
+    net.out_ready = true;
+    CHECK(model.tick(idle).noc[0].out_flit == value - 1);
+    CHECK(model.tick(idle).noc[0].out_last);
+    net.in_valid = net.in_last = true;
+    net.in_flit = value;
+    CHECK(model.tick(idle).noc[0].in_ready);
+    net.in_valid = false;
+    CHECK(model.tick(idle).irq);
+    CHECK(model.transfer(false, MPI_ENDPOINT_STRIDE, 4, value) == PERIPHERAL_OK);
+    CHECK(value == 1);
+    CHECK(model.transfer(false, MPI_ENDPOINT_STRIDE, 4, value) == PERIPHERAL_OK);
+    CHECK(value == UINT32_C(0x12345679));
+    CHECK(!model.tick(idle).irq);
 
-  data_out = data_a_in + data_b_in;
-
-  assert(Arithmetic.peripheral_scalar_adder(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in - data_b_in;
-
-  assert(Arithmetic.peripheral_scalar_subtract(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in * data_b_in;
-
-  assert(Arithmetic.peripheral_scalar_multiplier(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in / data_b_in;
-
-  assert(Arithmetic.peripheral_scalar_divider(data_a_in, data_b_in) == data_out);
-
-  return 0;
+    std::puts("MPI / AXI4 passed");
+    return EXIT_SUCCESS;
 }

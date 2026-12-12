@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,31 +24,591 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-pub struct ScalarArithmetic {
-    pub data_a_in: f64,
-    pub data_b_in: f64,
+// Status is the result of an MMIO or blocking bus transaction.
+pub type Status = u32;
 
-    pub data_out: f64
+pub const STATUS_OK: Status = 0;
+pub const STATUS_ACCESS_ERROR: Status = 2;
+pub const STATUS_DECODE_ERROR: Status = 3;
+pub const STATUS_TIMEOUT: Status = 4;
+
+// Config controls the address window, bus timing, and peripheral capacity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Config {
+    pub base_addr: u32,
+    pub wait_states: u32,
+    pub id_width: u32,
+    pub timeout: u32,
+    pub word_addressed: bool,
+    pub endpoints: u32,
+    pub flit_width: u32,
+    pub depth: isize,
 }
 
-impl ScalarArithmetic {
-    pub fn peripheral_scalar_adder(&self) -> f64 {
-        // calculating addition
-        return self.data_a_in + self.data_b_in
+pub const MPI_ENDPOINT_STRIDE: u32 = 8192;
+pub const MPI_DATA: u32 = 0;
+pub const MPI_STATUS: u32 = 4;
+pub const MAX_ENDPOINTS: usize = 127;
+
+// NoCInput contains the NoC signals supplied to one endpoint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct NoCInput {
+    pub in_valid: bool,
+    pub in_last: bool,
+    pub out_ready: bool,
+    pub in_flit: u64,
+}
+
+// NoCOutput contains the NoC signals driven by one endpoint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct NoCOutput {
+    pub in_ready: bool,
+    pub out_valid: bool,
+    pub out_last: bool,
+    pub out_flit: u64,
+}
+
+// Input models hTRANS values 2 and 3 select an active address phase.
+// Set HReadyValid when HREADY is explicitly driven low or high.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Input {
+    pub reset: bool,
+    pub h_sel: bool,
+    pub h_write: bool,
+    pub h_ready: bool,
+    pub h_ready_valid: bool,
+    pub h_mast_lock: bool,
+    pub h_addr: u32,
+    pub hw_data: u32,
+    pub h_trans: u32,
+    pub h_size: u32,
+    pub h_burst: u32,
+    pub h_prot: u32,
+    pub noc: [NoCInput; MAX_ENDPOINTS],
+}
+
+impl Default for Input {
+    fn default() -> Self {
+        Self {
+            reset: false,
+            h_sel: false,
+            h_write: false,
+            h_ready: false,
+            h_ready_valid: false,
+            h_mast_lock: false,
+            h_addr: 0,
+            hw_data: 0,
+            h_trans: 0,
+            h_size: 0,
+            h_burst: 0,
+            h_prot: 0,
+            noc: [NoCInput::default(); MAX_ENDPOINTS],
+        }
+    }
+}
+
+// Output contains the observed signals for a bus cycle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Output {
+    pub h_ready_out: bool,
+    pub h_resp: bool,
+    pub hr_data: u32,
+    pub irq: bool,
+    pub noc: [NoCOutput; MAX_ENDPOINTS],
+}
+
+impl Default for Output {
+    fn default() -> Self {
+        Self {
+            h_ready_out: false,
+            h_resp: false,
+            hr_data: 0,
+            irq: false,
+            noc: [NoCOutput::default(); MAX_ENDPOINTS],
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+struct BusState {
+    pending: bool,
+    write: bool,
+    error_phase: bool,
+    addr: u32,
+    size: u32,
+    wait: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+struct Flit {
+    data: u64,
+    last: bool,
+}
+
+#[derive(Debug, Default)]
+struct FlitQueue {
+    entries: Vec<Flit>,
+    head: isize,
+    count: isize,
+    staged: isize,
+}
+
+#[derive(Debug, Default)]
+struct Endpoint {
+    tx: FlitQueue,
+    rx: FlitQueue,
+    tx_left: isize,
+    rx_remaining: isize,
+    discard: bool,
+    enabled: bool,
+    was_enabled: bool,
+    data_locked: bool,
+    has_control: bool,
+    sends_control: bool,
+    query: bool,
+    control: u64,
+}
+
+#[derive(Debug, Default)]
+struct CoreState {
+    endpoints: Vec<Endpoint>,
+    flit_mask: u64,
+}
+
+// Model holds the peripheral and bus state.
+#[derive(Debug)]
+pub struct Model {
+    config: Config,
+    core: CoreState,
+    ports: Vec<BusState>,
+    cycle: u64,
+    window: u64,
+}
+
+// Expand four byte enables to the corresponding little-endian data lanes.
+fn byte_mask(strobe: u32) -> u32 {
+    let mut mask: u32 = 0;
+    for lane in 0..4 {
+        if strobe & 1 << lane != 0 {
+            mask |= 0xff << 8 * lane;
+        }
+    }
+    mask
+}
+
+// Convert a naturally aligned size code into a nonzero byte-lane mask.
+fn lanes(address: u64, size: u32) -> u32 {
+    if size > 2 || address > 0xffffffff {
+        return 0;
+    }
+    let bytes: u32 = 1 << size;
+    if address & (bytes - 1) as u64 != 0 {
+        return 0;
+    }
+    (1 << bytes) - 1 << (address & 3)
+}
+
+// Complete packets precede any partially staged packet in the same ring.
+fn queue_push(q: &mut FlitQueue, depth: isize, data: u64, last: bool) {
+    let f = &mut q.entries[((q.head + q.count + q.staged) % depth) as usize];
+    f.data = data;
+    f.last = last;
+    q.staged += 1;
+    if last {
+        q.count += q.staged;
+        q.staged = 0;
+    }
+}
+
+fn queue_pop(q: &mut FlitQueue, depth: isize) {
+    q.head = (q.head + 1) % depth;
+    q.count -= 1;
+}
+
+// Retain a data packet's output grant until its final flit is accepted.
+fn core_before(m: &mut Model, i: &Input, o: &mut Output) {
+    if i.reset {
+        return;
+    }
+    for k in 0..m.config.endpoints {
+        let network_in = &i.noc[k as usize];
+        let out = &mut o.noc[k as usize];
+        let e = &mut m.core.endpoints[k as usize];
+        e.was_enabled = e.enabled;
+        e.query = network_in.in_valid && network_in.in_last && e.rx.staged == 0 && !e.discard && network_in.in_flit >> 24 & 7 == 7 && network_in.in_flit & 1 == 0;
+        e.sends_control = e.has_control && !e.data_locked;
+        if e.query {
+            out.in_ready = !e.has_control;
+        } else {
+            out.in_ready = e.discard || e.rx.count + e.rx.staged < m.config.depth;
+        }
+        out.out_valid = e.sends_control || e.tx.count != 0;
+        if e.sends_control {
+            out.out_last = true;
+            out.out_flit = e.control;
+        } else if e.tx.count != 0 {
+            out.out_last = e.tx.entries[e.tx.head as usize].last;
+            out.out_flit = e.tx.entries[e.tx.head as usize].data;
+        }
+        o.irq = o.irq || e.rx.count != 0;
+    }
+}
+
+// Accept network traffic using pre-edge ready/valid. Drop an oversized packet through LAST.
+fn core_after(m: &mut Model, i: &Input, o: &Output) {
+    for k in 0..m.config.endpoints {
+        let network_in = &i.noc[k as usize];
+        let out = &o.noc[k as usize];
+        let e = &mut m.core.endpoints[k as usize];
+        if out.out_valid {
+            if e.sends_control {
+                if network_in.out_ready {
+                    e.has_control = false;
+                }
+            } else {
+                e.data_locked = !(network_in.out_ready && out.out_last);
+                if network_in.out_ready {
+                    queue_pop(&mut e.tx, m.config.depth);
+                }
+            }
+        }
+        if !network_in.in_valid || !out.in_ready {
+            continue;
+        }
+        let data = network_in.in_flit & m.core.flit_mask;
+        if e.query {
+            let dest = data >> 27 & 31;
+            let src = data >> 19 & 31;
+            e.control = data & !(0x1f << 27 | 0x1f << 19 | 3) | src << 27 | dest << 19 | (bit(e.was_enabled) << 1) as u64 | 1;
+            e.has_control = true;
+        } else if e.discard {
+            e.discard = !network_in.in_last;
+        } else if e.rx.staged == m.config.depth - 1 && !network_in.in_last {
+            e.rx.staged = 0;
+            e.discard = true;
+        } else {
+            queue_push(&mut e.rx, m.config.depth, data, network_in.in_last);
+        }
+    }
+}
+
+// Retire the current data phase before accepting the next address phase.
+fn bus_tick(m: &mut Model, s: &mut BusState, i: &Input, o: &mut Output) {
+    o.h_ready_out = true;
+    if i.reset {
+        return;
+    }
+    let global_ready = !i.h_ready_valid || i.h_ready;
+    if s.pending {
+        if s.error_phase {
+            o.h_resp = true;
+        } else if s.wait != 0 {
+            s.wait -= 1;
+            o.h_ready_out = false;
+        } else {
+            let lane_mask = lanes(s.addr as u64, s.size);
+            let status: Status;
+            if lane_mask == 0 || !in_window(m, s.addr) {
+                status = STATUS_ACCESS_ERROR;
+            } else if !s.write {
+                status = read_word(m, s.addr, lane_mask, global_ready, &mut o.hr_data);
+            } else {
+                status = access_word(m, s.addr, lane_mask, i.hw_data, global_ready);
+            }
+            if status != STATUS_OK {
+                o.h_resp = true;
+                o.h_ready_out = false;
+                s.error_phase = true;
+            }
+        }
+    }
+    if o.h_ready_out && global_ready {
+        s.pending = i.h_sel && (i.h_trans == 2 || i.h_trans == 3);
+        s.error_phase = false;
+        if s.pending {
+            s.addr = i.h_addr;
+            s.size = i.h_size;
+            s.write = i.h_write;
+            s.wait = m.config.wait_states;
+        }
+    }
+}
+
+// Keep unmapped addresses distinct from access errors for protocols with both codes.
+fn in_window(m: &Model, address: u32) -> bool {
+    address >= m.config.base_addr && ((address - m.config.base_addr) as u64) < m.window
+}
+
+fn read_word(m: &mut Model, address: u32, strobe: u32, commit: bool, value: &mut u32) -> Status {
+    *value = 0;
+    if !in_window(m, address) {
+        return STATUS_DECODE_ERROR;
+    }
+    if strobe > 15 {
+        return STATUS_ACCESS_ERROR;
+    }
+    let offset = address - m.config.base_addr & !0x3;
+    let status = core_read(m, offset, strobe, commit, value);
+    *value &= byte_mask(strobe);
+    status
+}
+
+fn access_word(m: &mut Model, address: u32, strobe: u32, data: u32, commit: bool) -> Status {
+    if !in_window(m, address) {
+        return STATUS_DECODE_ERROR;
+    }
+    if strobe > 15 {
+        return STATUS_ACCESS_ERROR;
+    }
+    let offset = address - m.config.base_addr & !0x3;
+    core_write(m, offset, strobe, data, commit)
+}
+
+fn drive_transfer(
+    m: &mut Model,
+    write: bool,
+    address: u32,
+    size: u32,
+    _mask: u32,
+    value: &mut u32,
+) -> Status {
+    let mut i: Input = Input::default();
+    i.h_sel = true;
+    i.h_trans = 2;
+    i.h_size = size;
+    i.h_addr = address;
+    i.h_write = write;
+    m.tick(i);
+    i.h_sel = false;
+    i.h_trans = 0;
+    i.hw_data = *value;
+    for _ in 0..m.config.timeout {
+        let o = m.tick(i);
+        if o.h_ready_out {
+            if !write {
+                *value = o.hr_data;
+            }
+            if o.h_resp {
+                return STATUS_ACCESS_ERROR;
+            }
+            return STATUS_OK;
+        }
+    }
+    STATUS_TIMEOUT
+}
+
+const ADDRESS_LIMIT: u64 = 4294967296;
+
+// bit encodes a hardware flag in a register or signal word.
+fn bit(value: bool) -> u32 {
+    if value {
+        return 1;
+    }
+    0
+}
+
+// Discard packets and discovery state without reallocating queue storage.
+fn core_reset(m: &mut Model) {
+    for ep in &mut m.core.endpoints {
+        let tx = std::mem::take(&mut ep.tx.entries);
+        let rx = std::mem::take(&mut ep.rx.entries);
+        *ep = Endpoint::default();
+        ep.tx.entries = tx;
+        ep.rx.entries = rx;
+    }
+}
+
+fn endpoint_for(endpoints: &mut [Endpoint], offset: u32) -> Option<&mut Endpoint> {
+    let index = offset / MPI_ENDPOINT_STRIDE;
+    let register = offset % MPI_ENDPOINT_STRIDE;
+    if index == 0 || (register != MPI_DATA && register != MPI_STATUS) {
+        return None;
+    }
+    endpoints.get_mut(index as usize - 1)
+}
+
+// DATA reports a complete packet length first, then returns one payload word per read.
+fn core_read(m: &mut Model, offset: u32, strobe: u32, commit: bool, value: &mut u32) -> Status {
+    if offset == 0 {
+        *value = m.config.endpoints;
+        return STATUS_OK;
     }
 
-    pub fn peripheral_scalar_subtractor(&self) -> f64 {
-        // calculating subtraction
-        return self.data_a_in - self.data_b_in
+    let Some(ep) = endpoint_for(&mut m.core.endpoints, offset) else {
+        return STATUS_DECODE_ERROR;
+    };
+    if offset % MPI_ENDPOINT_STRIDE == MPI_STATUS {
+        *value = bit(ep.rx.count != 0) | (bit(ep.tx.count != 0 || ep.has_control) << 1);
+        return STATUS_OK;
+    }
+    if strobe != 15 {
+        return STATUS_ACCESS_ERROR;
+    }
+    let depth = m.config.depth;
+    if ep.rx_remaining != 0 {
+        *value = ep.rx.entries[ep.rx.head as usize].data as u32;
+        if commit {
+            queue_pop(&mut ep.rx, depth);
+            ep.rx_remaining -= 1;
+        }
+    } else {
+        for n in 0..ep.rx.count {
+            if ep.rx.entries[((ep.rx.head + n) % depth) as usize].last {
+                if commit {
+                    ep.rx_remaining = n + 1;
+                }
+                *value = (n + 1) as u32;
+                break;
+            }
+        }
+    }
+    STATUS_OK
+}
+
+// Reserve packet capacity before exposing its payload to the NoC output port.
+fn core_write(m: &mut Model, offset: u32, strobe: u32, data: u32, commit: bool) -> Status {
+    if offset == 0 {
+        return if strobe == 0 { STATUS_OK } else { STATUS_ACCESS_ERROR };
+    }
+    let Some(ep) = endpoint_for(&mut m.core.endpoints, offset) else {
+        return STATUS_DECODE_ERROR;
+    };
+    if strobe == 0 {
+        return STATUS_OK;
+    }
+    if offset % MPI_ENDPOINT_STRIDE == MPI_STATUS {
+        if commit && (strobe & 1 != 0) {
+            ep.enabled = true;
+        }
+        return STATUS_OK;
+    }
+    if strobe != 15 {
+        return STATUS_ACCESS_ERROR;
+    }
+    let depth = m.config.depth;
+    if ep.tx_left == 0 && (data == 0 || u64::from(data) > (depth - ep.tx.count) as u64) {
+        return STATUS_ACCESS_ERROR;
+    }
+    if commit {
+        if ep.tx_left == 0 {
+            ep.tx_left = data as isize;
+        } else {
+            ep.tx_left -= 1;
+            queue_push(&mut ep.tx, depth, u64::from(data), ep.tx_left == 0);
+        }
+    }
+    STATUS_OK
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            base_addr: 0,
+            wait_states: 0,
+            id_width: 4,
+            timeout: 32,
+            word_addressed: false,
+            endpoints: 1,
+            flit_width: 32,
+            depth: 16,
+        }
+    }
+}
+
+impl Model {
+    /// Validates the configuration and initializes an independent cycle model.
+    pub fn new(c: Config) -> Result<Self, &'static str> {
+        if c.base_addr % 4 != 0 || !(1..=16).contains(&c.id_width) || c.timeout == 0 {
+            return Err("invalid bus configuration");
+        }
+        if !(1..=MAX_ENDPOINTS as u32).contains(&c.endpoints) || c.depth < 1
+            || c.depth as usize > isize::MAX as usize / (2 * std::mem::size_of::<Flit>())
+            || !(32..=64).contains(&c.flit_width)
+        {
+            return Err("invalid network endpoint configuration");
+        }
+        let window = u64::from(c.endpoints) * u64::from(MPI_ENDPOINT_STRIDE) + 8;
+        if u64::from(c.base_addr) + window > ADDRESS_LIMIT {
+            return Err("peripheral window exceeds the bus address space");
+        }
+        let mut model = Self {
+            config: c,
+            core: CoreState {
+                endpoints: (0..c.endpoints).map(|_| Endpoint {
+                    tx: FlitQueue { entries: vec![Flit::default(); c.depth as usize], ..FlitQueue::default() },
+                    rx: FlitQueue { entries: vec![Flit::default(); c.depth as usize], ..FlitQueue::default() },
+                    ..Endpoint::default()
+                }).collect(),
+                flit_mask: u64::MAX >> (64 - c.flit_width),
+            },
+            ports: vec![BusState::default(); 1],
+            cycle: 0,
+            window,
+        };
+        core_reset(&mut model);
+        Ok(model)
     }
 
-    pub fn peripheral_scalar_multiplier(&self) -> f64 {
-        // calculating multiplication
-        return self.data_a_in * self.data_b_in
+    /// Samples the outputs for one bus cycle, then advances model state.
+    pub fn tick(&mut self, input: Input) -> Output {
+        if input.reset {
+            self.ports.fill(BusState::default());
+            core_reset(self);
+        }
+        let mut state = self.ports[0];
+        let mut out = Output::default();
+        core_before(self, &input, &mut out);
+        bus_tick(self, &mut state, &input, &mut out);
+        self.ports[0] = state;
+        if !input.reset {
+            core_after(self, &input, &out);
+        }
+        self.cycle = self.cycle.wrapping_add(1);
+        out
     }
 
-    pub fn peripheral_scalar_divider(&self) -> f64 {
-        // calculating division
-        return self.data_a_in / self.data_b_in
+    /// Returns the number of elapsed model clocks.
+    pub fn cycle(&self) -> u64 {
+        self.cycle
+    }
+
+    /// Reads a right-justified value through the bus at the supplied byte offset.
+    pub fn read(&mut self, offset: u32, bytes: u32) -> (u32, Status) {
+        let mut value = 0;
+        let status = self.transfer(false, offset, bytes, &mut value);
+        (value, status)
+    }
+
+    /// Writes a right-justified value through the bus at the supplied byte offset.
+    pub fn write(&mut self, offset: u32, bytes: u32, mut value: u32) -> Status {
+        self.transfer(true, offset, bytes, &mut value)
+    }
+
+    /// Inspects a word by absolute byte address without consuming data or advancing the clock.
+    pub fn peek(&mut self, address: u32) -> (u32, Status) {
+        let mut value = 0;
+        let status = read_word(self, address, 15, false, &mut value);
+        (value, status)
+    }
+
+    fn transfer(&mut self, write: bool, offset: u32, bytes: u32, value: &mut u32) -> Status {
+        let size = match bytes {
+            1 => 0,
+            2 => 1,
+            4 => 2,
+            _ => return STATUS_ACCESS_ERROR,
+        };
+        let address = u64::from(self.config.base_addr) + u64::from(offset);
+        let mask = lanes(address, size);
+        if mask == 0 || (write && bytes < 4 && *value >= (1 << (8 * bytes))) {
+            return STATUS_ACCESS_ERROR;
+        }
+        let shift = 8 * (address & 3);
+        let mut data = if write { *value << shift } else { 0 };
+        let status = drive_transfer(self, write, address as u32, size, mask, &mut data);
+        if status == STATUS_OK && !write {
+            *value = (data & byte_mask(mask)) >> shift;
+        }
+        status
     }
 }

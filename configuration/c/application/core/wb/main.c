@@ -1,21 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////////
-//                                            __ _      _     _                  //
-//                                           / _(_)    | |   | |                 //
-//                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 //
-//               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 //
-//              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 //
-//               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 //
-//                  | |                                                          //
-//                  |_|                                                          //
-//                                                                               //
-//                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
-//                                                                               //
-///////////////////////////////////////////////////////////////////////////////////
-
-///////////////////////////////////////////////////////////////////////////////////
-//                                                                               //
 // Copyright (c) 2020-2024 by the author(s)                                      //
 //                                                                               //
 // Permission is hereby granted, free of charge, to any person obtaining a copy  //
@@ -42,38 +24,61 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-#include <assert.h>
+#include "../../../library/core/wb/peripheral_design.h"
+
 #include <stdio.h>
 #include <stdlib.h>
-#include <time.h>
 
-#include "../../../library/bfm/ahb4/peripheral_design.h"
+#define CHECK(expression)                                                                          \
+    do {                                                                                           \
+        if (!(expression)) {                                                                       \
+            fprintf(stderr, "%s:%d: %s\n", "MPI / WB", __LINE__, #expression);                     \
+            peripheral_destroy(model);                                                             \
+            return EXIT_FAILURE;                                                                   \
+        }                                                                                          \
+    } while (0)
 
-int main() {
-  srand(time(NULL));
+int main(void)
+{
+    peripheral_config config = peripheral_defaults();
+    peripheral_design *model = peripheral_create(&config);
+    peripheral_input idle = {0};
+    uint32_t value;
+    CHECK(model != NULL);
+    CHECK(peripheral_cycle(model) == 0);
+    idle.reset = true;
+    peripheral_tick(model, idle);
+    idle.reset = false;
+    CHECK(peripheral_cycle(model) == 1);
 
-  int random_integer = rand();
+    CHECK(peripheral_transfer(model, false, 0, 4, &value) == PERIPHERAL_OK);
+    CHECK(value == config.endpoints);
+    value = 2;
+    CHECK(peripheral_transfer(model, true, MPI_ENDPOINT_STRIDE, 4, &value) == PERIPHERAL_OK);
+    value = UINT32_C(0x12345678);
+    CHECK(peripheral_transfer(model, true, MPI_ENDPOINT_STRIDE, 4, &value) == PERIPHERAL_OK);
+    CHECK(!peripheral_tick(model, idle).noc[0].out_valid);
+    ++value;
+    CHECK(peripheral_transfer(model, true, MPI_ENDPOINT_STRIDE, 4, &value) == PERIPHERAL_OK);
+    peripheral_noc_input net = {0};
+    idle.noc = &net;
+    peripheral_output out = peripheral_tick(model, idle);
+    CHECK(out.noc[0].out_valid && !out.noc[0].out_last && out.noc[0].out_flit == value - 1);
+    net.out_ready = true;
+    CHECK(peripheral_tick(model, idle).noc[0].out_flit == value - 1);
+    CHECK(peripheral_tick(model, idle).noc[0].out_last);
+    net.in_valid = net.in_last = true;
+    net.in_flit = value;
+    CHECK(peripheral_tick(model, idle).noc[0].in_ready);
+    net.in_valid = false;
+    CHECK(peripheral_tick(model, idle).irq);
+    CHECK(peripheral_transfer(model, false, MPI_ENDPOINT_STRIDE, 4, &value) == PERIPHERAL_OK);
+    CHECK(value == 1);
+    CHECK(peripheral_transfer(model, false, MPI_ENDPOINT_STRIDE, 4, &value) == PERIPHERAL_OK);
+    CHECK(value == UINT32_C(0x12345679));
+    CHECK(!peripheral_tick(model, idle).irq);
 
-  double data_a_in = (double)random_integer / RAND_MAX;
-  double data_b_in = (double)random_integer / RAND_MAX;
-
-  double data_out;
-
-  data_out = data_a_in + data_b_in;
-
-  assert(peripheral_scalar_adder(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in - data_b_in;
-
-  assert(peripheral_scalar_subtractor(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in * data_b_in;
-
-  assert(peripheral_scalar_multiplier(data_a_in, data_b_in) == data_out);
-
-  data_out = data_a_in / data_b_in;
-
-  assert(peripheral_scalar_divider(data_a_in, data_b_in) == data_out);
-
-  return 0;
+    peripheral_destroy(model);
+    puts("MPI / WB passed");
+    return EXIT_SUCCESS;
 }
