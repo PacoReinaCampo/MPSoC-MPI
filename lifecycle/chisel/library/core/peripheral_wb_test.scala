@@ -1,36 +1,111 @@
-package simple
+// Copyright (c) 2022-2023 by the author(s)
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// furnished to do so, subject to the following conditions:
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+// Author(s):
+// Paco Reina Campo <pacoreinacampo@queenfield.tech>
+
+package lifecycle.mpi.wb
 
 import chisel3._
 import chiseltest._
 import org.scalatest.flatspec.AnyFlatSpec
 
-// Test the ALU design
-class BitTester extends AnyFlatSpec with ChiselScalatestTester {
+// Bus transactions advance the DUT only at the protocol's handshake edges.
+final class BusTransactions(dut: PeripheralDesign, port: Int = 0) {
+  private val bus = dut.io.bus(port)
+  private val base = BigInt(0)
 
-  "BitTester test" should "pass" in {
-    test(new Bit) { dut =>
+  def initialize(): Unit = {
+    bus.cyc_i.poke(false.B)
+    bus.stb_i.poke(false.B)
+    bus.we_i.poke(false.B)
+    bus.adr_i.poke(0.U)
+    bus.dat_i.poke(0.U)
+    bus.sel_i.poke(0.U)
+  }
 
-      // This is exhaustive testing, which usually is not possible
-      for (a <- 0 to 15) {
-        for (b <- 0 to 15) {
-          for (op <- 0 to 3) {
-            val result =
-              op match {
-                case 0 => a + b
-                case 1 => a - b
-                case 2 => a | b
-                case 3 => a & b
-              }
-            val resMask = result & 0x0f
+  def read(offset: Int): BigInt = transfer(base + offset, 0, false, 15)
 
-            dut.io.fn.poke(op.U)
-            dut.io.a.poke(a.U)
-            dut.io.b.poke(b.U)
-            dut.clock.step(1)
-            dut.io.result.expect(resMask.U)
-          }
-        }
-      }
+  def write(offset: Int, value: BigInt, lanes: Int = 15): Unit = {
+    transfer(base + offset, value, true, lanes)
+    ()
+  }
+
+  private def await(signal: Bool): Unit = {
+    var elapsed = 0
+    while (!signal.peek().litToBoolean && elapsed < 64) {
+      dut.clock.step()
+      elapsed += 1
     }
+    signal.expect(true.B)
+  }
+
+  private def transfer(address: BigInt, value: BigInt, writing: Boolean, lanes: Int): BigInt = {
+    bus.cyc_i.poke(true.B)
+    bus.stb_i.poke(true.B)
+    bus.we_i.poke(writing.B)
+    bus.adr_i.poke(address.U)
+    bus.dat_i.poke(value.U)
+    bus.sel_i.poke(lanes.U)
+    await(bus.ack_o)
+    bus.err_o.expect(false.B)
+    val result = bus.dat_o.peek().litValue
+    dut.clock.step()
+    bus.cyc_i.poke(false.B)
+    bus.stb_i.poke(false.B)
+    result
+  }
+
+}
+
+object PeripheralChecks {
+  def design(): PeripheralDesign = new PeripheralDesign()
+
+  def run(dut: PeripheralDesign): Unit = {
+    val host = new BusTransactions(dut)
+    (0 until 1).foreach(port => new BusTransactions(dut, port).initialize())
+    for (endpoint <- dut.io.incoming) {
+      endpoint.valid.poke(false.B)
+      endpoint.bits.flit.poke(0.U)
+      endpoint.bits.last.poke(false.B)
+    }
+    dut.io.outgoing.foreach(_.ready.poke(false.B))
+    dut.io.busReset.poke(true.B)
+    dut.clock.step(2)
+    dut.io.busReset.poke(false.B)
+
+    assert(host.read(0) == 1)
+    host.write(8192, 1)
+    host.write(8192, BigInt("12345678", 16))
+    dut.io.outgoing(0).valid.expect(true.B)
+    dut.io.outgoing(0).bits.flit.expect("h12345678".U)
+    dut.io.outgoing(0).bits.last.expect(true.B)
+    dut.io.outgoing(0).ready.poke(true.B)
+    dut.io.incoming(0).valid.poke(true.B)
+    dut.io.incoming(0).bits.flit.poke("h87654321".U)
+    dut.io.incoming(0).bits.last.poke(true.B)
+    dut.clock.step()
+    dut.io.incoming(0).valid.poke(false.B)
+    dut.io.irq.expect(true.B)
+    assert(host.read(8192) == 1)
+    assert(host.read(8192) == BigInt("87654321", 16))
+    dut.io.irq.expect(false.B)
+  }
+}
+
+class PeripheralTest extends AnyFlatSpec with ChiselScalatestTester {
+  "The MPI WB peripheral" should "complete its reference transactions" in {
+    test(PeripheralChecks.design())(PeripheralChecks.run)
   }
 }
