@@ -43,23 +43,23 @@
 import peripheral_bb_pkg::*;
 
 module peripheral_testbench;
-  bit clk;
+  bit mclk;
 
-  always #5 clk = ~clk;
+  always #5 mclk = ~mclk;
 
-  peripheral_design_if vif (clk);
+  peripheral_design_if vif (mclk);
 
-  peripheral_design dut (
-    .clk      (vif.clk),
-    .rst      (vif.rst),
-    .bb_addr_i(vif.bb_addr_i),
-    .bb_din_i (vif.bb_din_i),
-    .bb_en_i  (vif.bb_en_i),
-    .bb_we_i  (vif.bb_we_i),
-    .bb_dout_o(vif.bb_dout_o),
-    .bb_ack_o (vif.bb_ack_o),
-    .bb_err_o (vif.bb_err_o),
-    .irq      (vif.irq)
+  peripheral_design #(
+    .BASE_ADDR(BB_BASE_ADDR)
+  ) dut (
+    .per_dout(vif.per_dout),
+    .irq     (vif.irq),
+    .mclk    (vif.mclk),
+    .per_addr(vif.per_addr),
+    .per_din (vif.per_din),
+    .per_en  (vif.per_en),
+    .per_we  (vif.per_we),
+    .puc_rst (vif.puc_rst)
   );
 
   peripheral_test t1 (vif);

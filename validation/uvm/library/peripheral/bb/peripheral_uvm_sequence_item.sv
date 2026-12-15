@@ -41,14 +41,12 @@
 class peripheral_uvm_sequence_item extends uvm_sequence_item;
   `uvm_object_utils(peripheral_uvm_sequence_item)
 
-  logic        we;
-  logic [31:0] addr;
-  logic [31:0] wdata;
-  logic [31:0] rdata;
-  logic        err;
-  logic [31:0] exp_data;
-  logic        exp_err;
-  int          post_delay;
+  logic [  BB_WE_WIDTH-1:0] we;
+  logic [BB_ADDR_WIDTH-1:0] addr;
+  logic [BB_DATA_WIDTH-1:0] wdata;
+  logic [BB_DATA_WIDTH-1:0] rdata;
+  logic [BB_DATA_WIDTH-1:0] exp_data;
+  int                       post_delay;
 
   function new(string name = "peripheral_uvm_sequence_item");
     super.new(name);

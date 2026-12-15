@@ -11,7 +11,7 @@
 //                                                                            //
 //              MPSoC-NoC Verification Template                               //
 //              Classes BFM Bus Interface                                     //
-//              openMSP430 BackBone Bus Interface                             //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)

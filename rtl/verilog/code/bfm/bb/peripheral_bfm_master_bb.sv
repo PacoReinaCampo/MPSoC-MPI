@@ -39,21 +39,20 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_bfm_master_bb #(
-  parameter AW = 32,
-  parameter DW = 32
+  parameter AW = 14,
+  parameter DW = 16,
+  parameter WW = 2
 ) (
   // Global Signals
-  input wire clk,
-  input wire rst,
+  input wire mclk,
+  input wire puc_rst,
 
-  // BackBone Master Interface
-  output reg  [AW-1:0] bb_addr_o,
-  output reg  [DW-1:0] bb_din_o,
-  output reg           bb_en_o,
-  output reg           bb_we_o,
+  // BackBone Bus Master Interface
+  output reg  [AW-1:0] per_addr,
+  output reg  [DW-1:0] per_din,
+  output reg           per_en,
+  output reg  [WW-1:0] per_we,
 
-  input  wire [DW-1:0] bb_dout_i,
-  input  wire          bb_ack_i,
-  input  wire          bb_err_i
+  input  wire [DW-1:0] per_dout
 );
 endmodule  // peripheral_bfm_master_bb

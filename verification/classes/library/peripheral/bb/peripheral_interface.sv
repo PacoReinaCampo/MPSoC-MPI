@@ -39,51 +39,47 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 interface peripheral_design_if (
-  input logic clk
+  input logic mclk
 );
-  logic        rst;
-  logic [31:0] bb_addr_i;
-  logic [31:0] bb_din_i;
-  logic        bb_en_i;
-  logic        bb_we_i;
-  logic [31:0] bb_dout_o;
-  logic        bb_ack_o;
-  logic        bb_err_o;
-  logic        irq;
+  logic                     puc_rst;
+  logic [BB_ADDR_WIDTH-1:0] per_addr;
+  logic [BB_DATA_WIDTH-1:0] per_din;
+  logic                     per_en;
+  logic [  BB_WE_WIDTH-1:0] per_we;
+  logic [BB_DATA_WIDTH-1:0] per_dout;
+  logic                     irq;
 
   task automatic reset_bus;
-    rst       = 1'b1;
-    bb_addr_i = 32'h0;
-    bb_din_i  = 32'h0;
-    bb_en_i   = 1'b0;
-    bb_we_i   = 1'b0;
-    repeat (3) @(negedge clk);
-    rst = 1'b0;
-    @(negedge clk);
+    puc_rst  = 1'b1;
+    per_addr = '0;
+    per_din  = '0;
+    per_en   = 1'b0;
+    per_we   = 2'b00;
+    repeat (3) @(negedge mclk);
+    puc_rst = 1'b0;
+    @(negedge mclk);
   endtask
 
   task automatic bus_xfer(
-    input  logic        we,
-    input  logic [31:0] addr,
-    input  logic [31:0] wdata,
-    output logic [31:0] rdata,
-    output logic        err
+    input  logic [  BB_WE_WIDTH-1:0] we,
+    input  logic [BB_ADDR_WIDTH-1:0] addr,
+    input  logic [BB_DATA_WIDTH-1:0] wdata,
+    output logic [BB_DATA_WIDTH-1:0] rdata
   );
-    @(negedge clk);
-    bb_addr_i = addr;
-    bb_din_i  = wdata;
-    bb_we_i   = we;
-    bb_en_i   = 1'b1;
+    @(negedge mclk);
+    per_addr = addr;
+    per_din  = wdata;
+    per_en   = 1'b1;
+    per_we   = we;
     #1;
-    while (!bb_ack_o && !bb_err_o) begin @(posedge clk); #1; end
-    err   = bb_err_o;
-    rdata = bb_dout_o;
-    @(posedge clk);
-    @(negedge clk);
-    bb_en_i = 1'b0;
+    rdata = per_dout;
+    @(posedge mclk);
+    @(negedge mclk);
+    per_en = 1'b0;
+    per_we = 2'b00;
   endtask
 
   task automatic wait_cycles(input int n);
-    repeat (n) @(posedge clk);
+    repeat (n) @(posedge mclk);
   endtask
 endinterface

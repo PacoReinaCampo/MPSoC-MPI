@@ -45,23 +45,22 @@ use ieee.numeric_std.all;
 
 entity peripheral_bfm_master_bb is
   generic (
-    AW : integer := 32;
-    DW : integer := 32
+    AW : integer := 14;
+    DW : integer := 16;
+    WW : integer := 2
     );
   port (
     -- Global Signals
-    clk : in std_logic;
-    rst : in std_logic;
+    mclk    : in std_logic;
+    puc_rst : in std_logic;
 
-    -- BackBone Master Interface
-    bb_addr_o : out std_logic_vector(AW-1 downto 0);
-    bb_din_o  : out std_logic_vector(DW-1 downto 0);
-    bb_en_o   : out std_logic;
-    bb_we_o   : out std_logic;
+    -- BackBone Bus Master Interface
+    per_addr : out std_logic_vector(AW-1 downto 0);
+    per_din  : out std_logic_vector(DW-1 downto 0);
+    per_en   : out std_logic;
+    per_we   : out std_logic_vector(WW-1 downto 0);
 
-    bb_dout_i : in std_logic_vector(DW-1 downto 0);
-    bb_ack_i  : in std_logic;
-    bb_err_i  : in std_logic
+    per_dout : in std_logic_vector(DW-1 downto 0)
     );
 end peripheral_bfm_master_bb;
 

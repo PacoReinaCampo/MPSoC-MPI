@@ -3,11 +3,11 @@ digraph "BB_MPI_Communication diagram" {
  node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
  edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
 p0 [label="host0 : Processor"];
-t0 [label="target0 : openMSP430 BackBone"];
+t0 [label="target0 : BackBone Bus"];
 m0 [label="mpi0 : MPIEndpoint\nrank=0"];
 fab [label="fabric : OrderedMessageFabric"];
 m1 [label="mpi1 : MPIEndpoint\nrank=1"];
-t1 [label="target1 : openMSP430 BackBone"];
+t1 [label="target1 : BackBone Bus"];
 p1 [label="host1 : Processor"];
 p0 -> t0 [label="1: stage TX; 2: SEND"];
 t0 -> m0 [label="2.1: snapshot message"];

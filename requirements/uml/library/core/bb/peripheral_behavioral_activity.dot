@@ -3,7 +3,7 @@ digraph "BB_MPI_Activity diagram" {
  node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
  edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
 start [label="",shape=circle,width=.15,height=.15,label="",fillcolor="#40566D",fixedsize=true];
-access [label="Decode openMSP430 BackBone access"];
+access [label="Decode BackBone Bus access"];
 ok [label="Access valid?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
 cmd [label="COMMAND write?",shape=diamond,style=filled,fillcolor="#FFF5DB"];
 normal [label="Read snapshot or merge enabled bytes"];

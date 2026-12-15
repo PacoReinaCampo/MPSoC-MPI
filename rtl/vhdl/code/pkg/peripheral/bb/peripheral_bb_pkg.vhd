@@ -50,16 +50,19 @@ package peripheral_bb_pkg is
   -- Constants
   ------------------------------------------------------------------------------
 
-  -- Address bus
-  constant AW : integer := 32;
+  -- Address bus (BackBone Bus 14-bit word address)
+  constant AW : integer := 14;
 
-  -- Data bus
-  constant DW : integer := 32;
+  -- Data bus (BackBone Bus 16-bit data)
+  constant DW : integer := 16;
 
-  -- Memory size in bytes
-  constant MEMORY_SIZE : std_logic_vector(31 downto 0) := X"FFFFFFFF";
+  -- Write enable bus (BackBone Bus 2-bit byte write strobes)
+  constant WW : integer := 2;
 
-  -- BackBone peripheral bus parameters
+  -- Memory size in bytes (14-bit word address = 32 KiB)
+  constant MEMORY_SIZE : std_logic_vector(31 downto 0) := X"00008000";
+
+  -- BackBone Bus peripheral parameters
   constant BB_ADDR_WIDTH : integer := 14;
   constant BB_DATA_WIDTH : integer := 16;
   constant BB_WE_WIDTH   : integer := 2;
@@ -71,5 +74,16 @@ package peripheral_bb_pkg is
   constant BB_CNTRL2 : std_logic_vector(1 downto 0) := "01";
   constant BB_CNTRL3 : std_logic_vector(1 downto 0) := "10";
   constant BB_CNTRL4 : std_logic_vector(1 downto 0) := "11";
+
+  -- MPI BackBone 16-bit register offsets (word offsets from BB_BASE_WORD)
+  constant BB_MPI_DEC_WD : integer := 4;
+  constant BB_MPI_INFO   : std_logic_vector(2 downto 0) := "000";
+  constant BB_MPI_EP_SEL : std_logic_vector(2 downto 0) := "001";
+  constant BB_MPI_CTRL   : std_logic_vector(2 downto 0) := "010";
+  constant BB_MPI_STAT   : std_logic_vector(2 downto 0) := "011";
+  constant BB_MPI_TX_LO  : std_logic_vector(2 downto 0) := "100";
+  constant BB_MPI_TX_HI  : std_logic_vector(2 downto 0) := "101";
+  constant BB_MPI_RX_LO  : std_logic_vector(2 downto 0) := "110";
+  constant BB_MPI_RX_HI  : std_logic_vector(2 downto 0) := "111";
 
 end peripheral_bb_pkg;

@@ -41,20 +41,19 @@
 import peripheral_bb_pkg::*;
 
 module peripheral_design #(
-  parameter NOC_FLIT_WIDTH = 32,
-  parameter SIZE           = 16,
-  parameter N              = 1
+  parameter [14:0] BASE_ADDR      = BB_BASE_ADDR,
+  parameter        NOC_FLIT_WIDTH = 32,
+  parameter        SIZE           = 16,
+  parameter        N              = 1
 ) (
-  input  logic        clk,
-  input  logic        rst,
-  input  logic [31:0] bb_addr_i,
-  input  logic [31:0] bb_din_i,
-  input  logic        bb_en_i,
-  input  logic        bb_we_i,
-  output logic [31:0] bb_dout_o,
-  output logic        bb_ack_o,
-  output logic        bb_err_o,
-  output logic        irq
+  output logic [BB_DATA_WIDTH-1:0] per_dout,
+  output logic                     irq,
+  input  logic                     mclk,
+  input  logic [BB_ADDR_WIDTH-1:0] per_addr,
+  input  logic [BB_DATA_WIDTH-1:0] per_din,
+  input  logic                     per_en,
+  input  logic [  BB_WE_WIDTH-1:0] per_we,
+  input  logic                     puc_rst
 );
 
   logic [N*NOC_FLIT_WIDTH-1:0] noc_loop_flit;
@@ -63,12 +62,13 @@ module peripheral_design #(
   logic [N               -1:0] noc_loop_ready;
 
   peripheral_mpi_bb #(
+    .BASE_ADDR     (BASE_ADDR),
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
     .SIZE          (SIZE),
     .N             (N)
   ) dut (
-    .clk(clk),
-    .rst(rst),
+    .mclk   (mclk),
+    .puc_rst(puc_rst),
 
     .noc_out_flit (noc_loop_flit),
     .noc_out_last (noc_loop_last),
@@ -80,13 +80,11 @@ module peripheral_design #(
     .noc_in_valid(noc_loop_valid),
     .noc_in_ready(noc_loop_ready),
 
-    .bb_addr_i(bb_addr_i),
-    .bb_din_i (bb_din_i),
-    .bb_en_i  (bb_en_i),
-    .bb_we_i  (bb_we_i),
-    .bb_dout_o(bb_dout_o),
-    .bb_ack_o (bb_ack_o),
-    .bb_err_o (bb_err_o),
+    .per_addr(per_addr),
+    .per_din (per_din),
+    .per_en  (per_en),
+    .per_we  (per_we),
+    .per_dout(per_dout),
 
     .irq(irq)
   );

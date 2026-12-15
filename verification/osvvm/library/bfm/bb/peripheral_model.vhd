@@ -11,7 +11,7 @@
 --                                                                            --
 --              MPSoC-NoC Verification Template                               --
 --              Osvvm BFM Model Package & Reference                           --
---              openMSP430 BackBone Bus Interface                             --
+--              BackBone Bus Interface                                        --
 --                                                                            --
 --------------------------------------------------------------------------------
 -- Copyright (c) 2022-2025 by the author(s)
@@ -138,7 +138,7 @@ entity peripheral_osvvm_model is
 end entity peripheral_osvvm_model;
 
 architecture behavioral of peripheral_osvvm_model is
-  -- openMSP430 template_periph_16b: 4 x 16-bit registers (CNTRL1..CNTRL4)
+  -- BackBone Bus: 4 x 16-bit registers (CNTRL1..CNTRL4)
   signal reg_sel  : std_logic;
   signal reg_wr   : std_logic_vector(1 downto 0);
   signal reg_rd   : std_logic;
@@ -178,7 +178,7 @@ begin
     end if;
   end process;
 
-  -- openMSP430 OR-bus combinational read mux (drives 0x0000 when unselected or during write)
+  -- BackBone Bus OR-bus combinational read mux (drives 0x0000 when unselected or during write)
   process (reg_rd, per_addr, cntrl1, cntrl2, cntrl3, cntrl4)
   begin
     if reg_rd = '1' then

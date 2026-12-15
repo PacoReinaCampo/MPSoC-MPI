@@ -50,84 +50,80 @@ entity peripheral_types_testbench is
 end entity peripheral_types_testbench;
 
 architecture test of peripheral_types_testbench is
-  signal clk       : std_logic := '0';
-  signal rst       : std_logic := '1';
-  signal bb_addr_i : std_logic_vector(31 downto 0) := (others => '0');
-  signal bb_din_i  : std_logic_vector(31 downto 0) := (others => '0');
-  signal bb_en_i   : std_logic := '0';
-  signal bb_we_i   : std_logic := '0';
-  signal bb_dout_o : std_logic_vector(31 downto 0);
-  signal bb_ack_o  : std_logic;
-  signal bb_err_o  : std_logic;
-  signal irq       : std_logic;
+  signal mclk     : std_logic := '0';
+  signal puc_rst  : std_logic := '1';
+  signal per_addr : std_logic_vector(BB_ADDR_WIDTH - 1 downto 0) := (others => '0');
+  signal per_din  : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal per_en   : std_logic := '0';
+  signal per_we   : std_logic_vector(BB_WE_WIDTH - 1 downto 0)   := "00";
+  signal per_dout : std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+  signal irq      : std_logic;
 begin
-  clk <= not clk after 5 ns;
+  mclk <= not mclk after 5 ns;
 
   dut : entity work.peripheral_types_design
+    generic map (BASE_ADDR => BB_BASE_ADDR)
     port map (
-      clk => clk,
-      rst => rst,
-      bb_addr_i => bb_addr_i,
-      bb_din_i  => bb_din_i,
-      bb_en_i   => bb_en_i,
-      bb_we_i   => bb_we_i,
-      bb_dout_o => bb_dout_o,
-      bb_ack_o  => bb_ack_o,
-      bb_err_o  => bb_err_o,
-      irq => irq
+      mclk     => mclk,
+      puc_rst  => puc_rst,
+      per_addr => per_addr,
+      per_din  => per_din,
+      per_en   => per_en,
+      per_we   => per_we,
+      per_dout => per_dout,
+      irq      => irq
     );
 
   stimulus : process
-    variable rdata : std_logic_vector(31 downto 0);
-    variable err   : std_logic;
-    variable tx    : bus_tx_t;
+    variable tx : bus_tx_t;
 
     procedure reset_bus is
     begin
-      rst       <= '1';
-      bb_addr_i <= (others => '0');
-      bb_din_i  <= (others => '0');
-      bb_en_i   <= '0';
-      bb_we_i   <= '0';
-      wait until falling_edge(clk);
-      wait until falling_edge(clk);
-      rst       <= '0';
-      wait until falling_edge(clk);
+      puc_rst  <= '1';
+      per_addr <= (others => '0');
+      per_din  <= (others => '0');
+      per_en   <= '0';
+      per_we   <= "00";
+      wait until falling_edge(mclk);
+      wait until falling_edge(mclk);
+      puc_rst  <= '0';
+      wait until falling_edge(mclk);
     end procedure;
 
     procedure run_tx(
-      constant we    : in std_logic;
-      constant addr  : in std_logic_vector(31 downto 0);
-      constant wdata : in std_logic_vector(31 downto 0)
+      constant we       : in std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+      constant addr     : in std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+      constant din      : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+      constant exp_dout : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
     ) is
     begin
-      wait until falling_edge(clk);
-      bb_addr_i <= addr;
-      bb_din_i  <= wdata;
-      bb_we_i   <= we;
-      bb_en_i   <= '1';
+      wait until falling_edge(mclk);
+      per_addr <= addr;
+      per_din  <= din;
+      per_en   <= '1';
+      per_we   <= we;
       wait for 1 ns;
-      while bb_ack_o = '0' and bb_err_o = '0' loop
-        wait until rising_edge(clk);
-        wait for 1 ns;
-      end loop;
-      err   := bb_err_o;
-      rdata := bb_dout_o;
-      wait until rising_edge(clk);
-      wait until falling_edge(clk);
-      bb_en_i <= '0';
+      if we /= "00" then
+        assert per_dout = x"0000"
+          report "Types MPI BB per_dout non-zero during write" severity failure;
+      else
+        assert per_dout = exp_dout
+          report "Types MPI BB per_dout mismatch: got " & to_hstring(per_dout) &
+                 " expected " & to_hstring(exp_dout)
+          severity failure;
+      end if;
+      wait until rising_edge(mclk);
+      wait until falling_edge(mclk);
+      per_en <= '0';
+      per_we <= "00";
     end procedure;
   begin
     reset_bus;
     for i in BUS_TEST_VECTOR'range loop
       tx := BUS_TEST_VECTOR(i);
-      run_tx(tx.we, tx.addr, tx.wdata);
-      assert err = tx.exp_err report "Types MPI BB err mismatch" severity failure;
-      if tx.we = '0' and tx.exp_err = '0' then
-        assert rdata = tx.exp_data report "Types MPI BB rdata mismatch" severity failure;
-      end if;
+      run_tx(tx.we, tx.addr, tx.din, tx.exp_dout);
       for k in 1 to tx.post_delay loop
-        wait until rising_edge(clk);
+        wait until rising_edge(mclk);
       end loop;
     end loop;
     report "Peripheral types BB MPI PASS" severity note;

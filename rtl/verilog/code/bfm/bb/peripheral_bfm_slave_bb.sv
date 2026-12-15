@@ -39,21 +39,20 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 module peripheral_bfm_slave_bb #(
-  parameter AW = 32,
-  parameter DW = 32
+  parameter AW = 14,
+  parameter DW = 16,
+  parameter WW = 2
 ) (
   // Global Signals
-  input wire clk,
-  input wire rst,
+  input wire mclk,
+  input wire puc_rst,
 
-  // BackBone Slave Interface
-  input  wire [AW-1:0] bb_addr_i,
-  input  wire [DW-1:0] bb_din_i,
-  input  wire          bb_en_i,
-  input  wire          bb_we_i,
+  // BackBone Bus Slave Interface
+  input  wire [AW-1:0] per_addr,
+  input  wire [DW-1:0] per_din,
+  input  wire          per_en,
+  input  wire [WW-1:0] per_we,
 
-  output reg  [DW-1:0] bb_dout_o,
-  output reg           bb_ack_o,
-  output reg           bb_err_o
+  output reg  [DW-1:0] per_dout
 );
 endmodule  // peripheral_bfm_slave_bb

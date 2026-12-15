@@ -49,10 +49,13 @@ class peripheral_scoreboard;
     peripheral_transaction tr;
     for (int i = 0; i < count; i++) begin
       mon2scb.get(tr);
-      if (tr.err !== tr.exp_err)
-        $fatal(1, "Classes MPI BB err mismatch at %h: got %b expected %b", tr.addr, tr.err, tr.exp_err);
-      if (!tr.we && !tr.exp_err && (tr.rdata !== tr.exp_data))
-        $fatal(1, "Classes MPI BB rdata mismatch at %h: got %h expected %h", tr.addr, tr.rdata, tr.exp_data);
+      if (|tr.we) begin
+        if (tr.rdata !== 16'h0000)
+          $fatal(1, "Classes MPI BB write at %h drove non-zero per_dout=%h", tr.addr, tr.rdata);
+      end else begin
+        if (tr.rdata !== tr.exp_data)
+          $fatal(1, "Classes MPI BB rdata mismatch at %h: got %h expected %h", tr.addr, tr.rdata, tr.exp_data);
+      end
     end
   endtask
 endclass

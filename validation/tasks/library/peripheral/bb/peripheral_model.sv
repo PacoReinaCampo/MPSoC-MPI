@@ -41,83 +41,92 @@
 import peripheral_bb_pkg::*;
 
 interface peripheral_design_if (
-  input logic clk
+  input logic mclk
 );
-  logic        rst;
-  logic [31:0] bb_addr_i;
-  logic [31:0] bb_din_i;
-  logic        bb_en_i;
-  logic        bb_we_i;
-  logic [31:0] bb_dout_o;
-  logic        bb_ack_o;
-  logic        bb_err_o;
-  logic        irq;
+  logic                     puc_rst;
+  logic [BB_ADDR_WIDTH-1:0] per_addr;
+  logic [BB_DATA_WIDTH-1:0] per_din;
+  logic                     per_en;
+  logic [  BB_WE_WIDTH-1:0] per_we;
+  logic [BB_DATA_WIDTH-1:0] per_dout;
+  logic                     irq;
 
   task automatic reset_bus;
-    rst       = 1'b1;
-    bb_addr_i = 32'h0;
-    bb_din_i  = 32'h0;
-    bb_en_i   = 1'b0;
-    bb_we_i   = 1'b0;
-    repeat (3) @(negedge clk);
-    rst = 1'b0;
-    @(negedge clk);
+    puc_rst  = 1'b1;
+    per_addr = '0;
+    per_din  = '0;
+    per_en   = 1'b0;
+    per_we   = 2'b00;
+    repeat (3) @(negedge mclk);
+    puc_rst = 1'b0;
+    @(negedge mclk);
   endtask
 
-  task automatic bus_xfer(
-    input  logic        we,
-    input  logic [31:0] addr,
-    input  logic [31:0] wdata,
-    output logic [31:0] rdata,
-    output logic        err
+  task automatic write_reg(
+    input logic [BB_ADDR_WIDTH-1:0] addr,
+    input logic [BB_DATA_WIDTH-1:0] wdata,
+    input logic [  BB_WE_WIDTH-1:0] we
   );
-    @(negedge clk);
-    bb_addr_i = addr;
-    bb_din_i  = wdata;
-    bb_we_i   = we;
-    bb_en_i   = 1'b1;
+    @(negedge mclk);
+    per_addr = addr;
+    per_din  = wdata;
+    per_en   = 1'b1;
+    per_we   = we;
     #1;
-    while (!bb_ack_o && !bb_err_o) begin @(posedge clk); #1; end
-    err   = bb_err_o;
-    rdata = bb_dout_o;
-    @(posedge clk);
-    @(negedge clk);
-    bb_en_i = 1'b0;
+    if (per_dout !== 16'h0000)
+      $fatal(1, "MPI BB per_dout must be 0x0000 during write at %h, got %h", addr, per_dout);
+    @(posedge mclk);
+    @(negedge mclk);
+    per_en = 1'b0;
+    per_we = 2'b00;
   endtask
 
-  task automatic check_op(
-    input logic        we,
-    input logic [31:0] addr,
-    input logic [31:0] wdata,
-    input logic [31:0] exp_data,
-    input logic        exp_err
+  task automatic read_reg(
+    input logic [BB_ADDR_WIDTH-1:0] addr,
+    input logic [BB_DATA_WIDTH-1:0] exp_data
   );
-    logic [31:0] rdata;
-    logic        err;
-    bus_xfer(we, addr, wdata, rdata, err);
-    if (err !== exp_err)
-      $fatal(1, "MPI BB err mismatch at %h: got %b expected %b", addr, err, exp_err);
-    if (!we && !exp_err && (rdata !== exp_data))
-      $fatal(1, "MPI BB rdata mismatch at %h: got %h expected %h", addr, rdata, exp_data);
+    @(negedge mclk);
+    per_addr = addr;
+    per_din  = 16'h0000;
+    per_en   = 1'b1;
+    per_we   = 2'b00;
+    #1;
+    if (per_dout !== exp_data)
+      $fatal(1, "MPI BB read mismatch at %h: got %h expected %h", addr, per_dout, exp_data);
+    @(posedge mclk);
+    @(negedge mclk);
+    per_en = 1'b0;
   endtask
 
   task automatic run;
     reset_bus();
     // 1. Read module count N=1
-    check_op(1'b0, 32'h00000000, 32'h0, 32'h00000001, 1'b0);
+    read_reg(BB_BASE_WORD + 14'd0, 16'h0001);
     // 2. Enable endpoint 0 & check status
-    check_op(1'b1, 32'h00002004, 32'h00000001, 32'h0, 1'b0);
-    check_op(1'b0, 32'h00002004, 32'h0, 32'h00000000, 1'b0);
-    // 3. Send 2-flit packet through NoC loopback
-    check_op(1'b1, 32'h00002000, 32'h00000002, 32'h0, 1'b0);
-    check_op(1'b1, 32'h00002000, 32'hCAFE0001, 32'h0, 1'b0);
-    check_op(1'b1, 32'h00002000, 32'hBEEF0002, 32'h0, 1'b0);
-    repeat (6) @(posedge clk);
-    // 4. Read back 2-flit packet from ingress FIFO
-    check_op(1'b0, 32'h00002000, 32'h0, 32'h00000002, 1'b0);
-    check_op(1'b0, 32'h00002000, 32'h0, 32'hCAFE0001, 1'b0);
-    check_op(1'b0, 32'h00002000, 32'h0, 32'hBEEF0002, 1'b0);
-    // 5. Invalid register access error check
-    check_op(1'b0, 32'h00002008, 32'h0, 32'h0, 1'b1);
+    write_reg(BB_BASE_WORD + 14'd2, 16'h0001, 2'b11);
+    read_reg (BB_BASE_WORD + 14'd3, 16'h0000);
+    // 3. Byte-lane write test (per_we[0] low byte, per_we[1] high byte)
+    write_reg(BB_BASE_WORD + 14'd4, 16'h1234, 2'b11);
+    write_reg(BB_BASE_WORD + 14'd4, 16'h00EF, 2'b01);
+    write_reg(BB_BASE_WORD + 14'd4, 16'hBE00, 2'b10);
+    read_reg (BB_BASE_WORD + 14'd4, 16'hBEEF);
+    // 4. Send 2-flit 32-bit packet through NoC loopback
+    write_reg(BB_BASE_WORD + 14'd4, 16'h0002, 2'b11);
+    write_reg(BB_BASE_WORD + 14'd5, 16'h0000, 2'b11);
+    write_reg(BB_BASE_WORD + 14'd4, 16'h0001, 2'b11);
+    write_reg(BB_BASE_WORD + 14'd5, 16'hCAFE, 2'b11);
+    write_reg(BB_BASE_WORD + 14'd4, 16'h0002, 2'b11);
+    write_reg(BB_BASE_WORD + 14'd5, 16'hBEEF, 2'b11);
+    repeat (6) @(posedge mclk);
+    // 5. Read status and 2-flit 32-bit packet from ingress FIFO
+    read_reg(BB_BASE_WORD + 14'd3, 16'h0001);
+    read_reg(BB_BASE_WORD + 14'd6, 16'h0002);
+    read_reg(BB_BASE_WORD + 14'd7, 16'h0000);
+    read_reg(BB_BASE_WORD + 14'd6, 16'h0001);
+    read_reg(BB_BASE_WORD + 14'd7, 16'hCAFE);
+    read_reg(BB_BASE_WORD + 14'd6, 16'h0002);
+    read_reg(BB_BASE_WORD + 14'd7, 16'hBEEF);
+    // 6. Unselected address must drive 0x0000 (BackBone Bus OR-bus)
+    read_reg(14'h0010, 16'h0000);
   endtask
 endinterface

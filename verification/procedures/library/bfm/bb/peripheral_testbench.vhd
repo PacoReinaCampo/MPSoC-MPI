@@ -11,7 +11,7 @@
 --                                                                            --
 --              MPSoC-NoC Verification Template                               --
 --              Procedures BFM Testbench                                      --
---              openMSP430 BackBone Bus Interface                             --
+--              BackBone Bus Interface                                        --
 --                                                                            --
 --------------------------------------------------------------------------------
 -- Copyright (c) 2022-2025 by the author(s)
@@ -140,7 +140,7 @@ begin
     bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"12EF");
     bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 1), x"BE00", "10");
     bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 1), x"BEA5");
-    -- Unselected address must drive 0x0000 (openMSP430 OR-bus)
+    -- Unselected address must drive 0x0000 (BackBone Bus OR-bus)
     bb_read ("00000000010000", x"0000");
     report "Peripheral procedures BB template PASS" severity note;
     finish;

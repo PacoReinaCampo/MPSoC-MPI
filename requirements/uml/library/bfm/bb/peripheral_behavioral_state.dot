@@ -2,7 +2,7 @@ digraph "BB_MPI_State machine diagram" {
  graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.42,ranksep=.6,fontname="DejaVu Sans",fontsize=19,labelloc=t,label="BB MPI | State machine diagram"];
  node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
  edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
-subgraph cluster_bus { label="Configuration target: openMSP430 BackBone"; color="#AABBCD"; style=rounded;
+subgraph cluster_bus { label="Configuration target: BackBone Bus"; color="#AABBCD"; style=rounded;
 bus_DECODE [label="DECODE"];
 bus_READ [label="READ"];
 bus_WRITE [label="WRITE"];

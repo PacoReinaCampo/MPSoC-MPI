@@ -46,12 +46,11 @@ class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_ite
   endfunction
 
   task send_op(
-    input logic        we,
-    input logic [31:0] addr,
-    input logic [31:0] wdata,
-    input logic [31:0] exp_data,
-    input logic        exp_err,
-    input int          post_delay = 0
+    input logic [  BB_WE_WIDTH-1:0] we,
+    input logic [BB_ADDR_WIDTH-1:0] addr,
+    input logic [BB_DATA_WIDTH-1:0] wdata,
+    input logic [BB_DATA_WIDTH-1:0] exp_data,
+    input int                       post_delay = 0
   );
     peripheral_uvm_sequence_item req;
     req = peripheral_uvm_sequence_item::type_id::create("req");
@@ -60,21 +59,37 @@ class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_ite
     req.addr       = addr;
     req.wdata      = wdata;
     req.exp_data   = exp_data;
-    req.exp_err    = exp_err;
     req.post_delay = post_delay;
     finish_item(req);
   endtask
 
   task body();
-    send_op(1'b0, 32'h00000000, 32'h00000000, 32'h00000001, 1'b0, 0);
-    send_op(1'b1, 32'h00002004, 32'h00000001, 32'h00000000, 1'b0, 0);
-    send_op(1'b0, 32'h00002004, 32'h00000000, 32'h00000000, 1'b0, 0);
-    send_op(1'b1, 32'h00002000, 32'h00000002, 32'h00000000, 1'b0, 0);
-    send_op(1'b1, 32'h00002000, 32'hCAFE0001, 32'h00000000, 1'b0, 0);
-    send_op(1'b1, 32'h00002000, 32'hBEEF0002, 32'h00000000, 1'b0, 6);
-    send_op(1'b0, 32'h00002000, 32'h00000000, 32'h00000002, 1'b0, 0);
-    send_op(1'b0, 32'h00002000, 32'h00000000, 32'hCAFE0001, 1'b0, 0);
-    send_op(1'b0, 32'h00002000, 32'h00000000, 32'hBEEF0002, 1'b0, 0);
-    send_op(1'b0, 32'h00002008, 32'h00000000, 32'h00000000, 1'b1, 0);
+    // 1. Read module count N=1
+    send_op(2'b00, BB_BASE_WORD + 14'd0, 16'h0000, 16'h0001, 0);
+    // 2. Enable endpoint 0 & check status
+    send_op(2'b11, BB_BASE_WORD + 14'd2, 16'h0001, 16'h0000, 0);
+    send_op(2'b00, BB_BASE_WORD + 14'd3, 16'h0000, 16'h0000, 0);
+    // 3. Byte-lane writes (per_we[0], per_we[1])
+    send_op(2'b11, BB_BASE_WORD + 14'd4, 16'h1234, 16'h0000, 0);
+    send_op(2'b01, BB_BASE_WORD + 14'd4, 16'h00EF, 16'h0000, 0);
+    send_op(2'b10, BB_BASE_WORD + 14'd4, 16'hBE00, 16'h0000, 0);
+    send_op(2'b00, BB_BASE_WORD + 14'd4, 16'h0000, 16'hBEEF, 0);
+    // 4. Send 2-flit 32-bit packet through NoC loopback
+    send_op(2'b11, BB_BASE_WORD + 14'd4, 16'h0002, 16'h0000, 0);
+    send_op(2'b11, BB_BASE_WORD + 14'd5, 16'h0000, 16'h0000, 0);
+    send_op(2'b11, BB_BASE_WORD + 14'd4, 16'h0001, 16'h0000, 0);
+    send_op(2'b11, BB_BASE_WORD + 14'd5, 16'hCAFE, 16'h0000, 0);
+    send_op(2'b11, BB_BASE_WORD + 14'd4, 16'h0002, 16'h0000, 0);
+    send_op(2'b11, BB_BASE_WORD + 14'd5, 16'hBEEF, 16'h0000, 6);
+    // 5. Read status and 2-flit packet from ingress FIFO
+    send_op(2'b00, BB_BASE_WORD + 14'd3, 16'h0000, 16'h0001, 0);
+    send_op(2'b00, BB_BASE_WORD + 14'd6, 16'h0000, 16'h0002, 0);
+    send_op(2'b00, BB_BASE_WORD + 14'd7, 16'h0000, 16'h0000, 0);
+    send_op(2'b00, BB_BASE_WORD + 14'd6, 16'h0000, 16'h0001, 0);
+    send_op(2'b00, BB_BASE_WORD + 14'd7, 16'h0000, 16'hCAFE, 0);
+    send_op(2'b00, BB_BASE_WORD + 14'd6, 16'h0000, 16'h0002, 0);
+    send_op(2'b00, BB_BASE_WORD + 14'd7, 16'h0000, 16'hBEEF, 0);
+    // 6. Unselected address must drive 0x0000 (BackBone Bus OR-bus)
+    send_op(2'b00, 14'h0010,             16'h0000, 16'h0000, 0);
   endtask
 endclass

@@ -7,7 +7,7 @@ fabric [label="<<component>>\nReliable ordered message fabric"];
 peer [label="<<component>>\nPeer MPI endpoint"];
 intc [label="<<component>>\nInterrupt controller"];
 subgraph cluster_ep { label="<<component>> MPIEndpoint"; color="#AABBCD"; style=rounded;
-target [label="<<component>>\nopenMSP430 BackBone target"];
+target [label="<<component>>\nBackBone Bus target"];
 bank [label="<<component>>\nMMIO register bank"];
 tx [label="<<component>>\nTX snapshot / engine"];
 mb [label="<<component>>\n4-entry mailbox"];
@@ -22,7 +22,7 @@ tx -> event [label="TX_DONE"];
 rx -> event [label="RX_DONE / truncation"];
 bank -> event [label="ERROR / W1C"];
 }
-host -> target [label="<<interface>> openMSP430 BackBone",dir=both];
+host -> target [label="<<interface>> BackBone Bus",dir=both];
 tx -> fabric [label="message / ready",dir=both];
 fabric -> mb [label="message / ready",dir=both];
 fabric -> peer [label="ordered message link",dir=both];

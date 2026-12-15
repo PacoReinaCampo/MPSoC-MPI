@@ -39,28 +39,24 @@
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 class peripheral_transaction;
-  logic        we;
-  logic [31:0] addr;
-  logic [31:0] wdata;
-  logic [31:0] rdata;
-  logic        err;
-  logic [31:0] exp_data;
-  logic        exp_err;
-  int          post_delay;
+  logic [  BB_WE_WIDTH-1:0] we;
+  logic [BB_ADDR_WIDTH-1:0] addr;
+  logic [BB_DATA_WIDTH-1:0] wdata;
+  logic [BB_DATA_WIDTH-1:0] rdata;
+  logic [BB_DATA_WIDTH-1:0] exp_data;
+  int                       post_delay;
 
   function new(
-    logic        we         = 1'b0,
-    logic [31:0] addr       = 32'h0,
-    logic [31:0] wdata      = 32'h0,
-    logic [31:0] exp_data   = 32'h0,
-    logic        exp_err    = 1'b0,
-    int          post_delay = 0
+    logic [  BB_WE_WIDTH-1:0] we         = 2'b00,
+    logic [BB_ADDR_WIDTH-1:0] addr       = '0,
+    logic [BB_DATA_WIDTH-1:0] wdata      = '0,
+    logic [BB_DATA_WIDTH-1:0] exp_data   = '0,
+    int                       post_delay = 0
   );
     this.we         = we;
     this.addr       = addr;
     this.wdata      = wdata;
     this.exp_data   = exp_data;
-    this.exp_err    = exp_err;
     this.post_delay = post_delay;
   endfunction
 endclass

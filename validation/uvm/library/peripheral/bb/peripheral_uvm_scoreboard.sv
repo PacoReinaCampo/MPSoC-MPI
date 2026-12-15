@@ -51,17 +51,20 @@ class peripheral_uvm_scoreboard extends uvm_scoreboard;
   endfunction
 
   function void write(peripheral_uvm_sequence_item item);
-    if (item.err !== item.exp_err)
-      `uvm_fatal("SCB", $sformatf("UVM MPI BB err mismatch at %h: got %b expected %b", item.addr, item.err, item.exp_err))
-    if (!item.we && !item.exp_err && (item.rdata !== item.exp_data))
-      `uvm_fatal("SCB", $sformatf("UVM MPI BB rdata mismatch at %h: got %h expected %h", item.addr, item.rdata, item.exp_data))
+    if (|item.we) begin
+      if (item.rdata !== 16'h0000)
+        `uvm_fatal("SCB", $sformatf("UVM MPI BB write at %h drove non-zero per_dout=%h", item.addr, item.rdata))
+    end else begin
+      if (item.rdata !== item.exp_data)
+        `uvm_fatal("SCB", $sformatf("UVM MPI BB rdata mismatch at %h: got %h expected %h", item.addr, item.rdata, item.exp_data))
+    end
     checked++;
   endfunction
 
   function void check_phase(uvm_phase phase);
     super.check_phase(phase);
-    if (checked != 10)
-      `uvm_fatal("SCB", $sformatf("Expected 10 MPI transactions, got %0d", checked))
+    if (checked != 21)
+      `uvm_fatal("SCB", $sformatf("Expected 21 MPI BB transactions, got %0d", checked))
     $display("Peripheral uvm BB MPI PASS");
   endfunction
 endclass

@@ -46,26 +46,36 @@ use work.peripheral_bb_pkg.all;
 package peripheral_types_model_pkg is
 
   type bus_tx_t is record
-    we         : std_logic;
-    addr       : std_logic_vector(31 downto 0);
-    wdata      : std_logic_vector(31 downto 0);
-    exp_data   : std_logic_vector(31 downto 0);
-    exp_err    : std_logic;
+    we         : std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+    addr       : std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+    din        : std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    exp_dout   : std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
     post_delay : natural;
   end record;
   type bus_cases_t is array (natural range <>) of bus_tx_t;
 
-  constant BUS_TEST_VECTOR : bus_cases_t(0 to 9) := (
-    ('0', x"00000000", x"00000000", x"00000001", '0', 0),
-    ('1', x"00002004", x"00000001", x"00000000", '0', 0),
-    ('0', x"00002004", x"00000000", x"00000000", '0', 0),
-    ('1', x"00002000", x"00000002", x"00000000", '0', 0),
-    ('1', x"00002000", x"CAFE0001", x"00000000", '0', 0),
-    ('1', x"00002000", x"BEEF0002", x"00000000", '0', 6),
-    ('0', x"00002000", x"00000000", x"00000002", '0', 0),
-    ('0', x"00002000", x"00000000", x"CAFE0001", '0', 0),
-    ('0', x"00002000", x"00000000", x"BEEF0002", '0', 0),
-    ('0', x"00002008", x"00000000", x"00000000", '1', 0)
+  constant BUS_TEST_VECTOR : bus_cases_t(0 to 20) := (
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"0000", x"0001", 0),
+    ("11", std_logic_vector(unsigned(BB_BASE_WORD) + 2), x"0001", x"0000", 0),
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 3), x"0000", x"0000", 0),
+    ("11", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"1234", x"0000", 0),
+    ("01", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"00EF", x"0000", 0),
+    ("10", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"BE00", x"0000", 0),
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0000", x"BEEF", 0),
+    ("11", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0002", x"0000", 0),
+    ("11", std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"0000", x"0000", 0),
+    ("11", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0001", x"0000", 0),
+    ("11", std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"CAFE", x"0000", 0),
+    ("11", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0002", x"0000", 0),
+    ("11", std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"BEEF", x"0000", 6),
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 3), x"0000", x"0001", 0),
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 6), x"0000", x"0002", 0),
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 7), x"0000", x"0000", 0),
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 6), x"0000", x"0001", 0),
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 7), x"0000", x"CAFE", 0),
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 6), x"0000", x"0002", 0),
+    ("00", std_logic_vector(unsigned(BB_BASE_WORD) + 7), x"0000", x"BEEF", 0),
+    ("00", "00000000010000",                             x"0000", x"0000", 0)
   );
 
 end package peripheral_types_model_pkg;

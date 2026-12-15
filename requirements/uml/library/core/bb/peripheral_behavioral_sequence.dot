@@ -3,11 +3,11 @@ digraph "BB_MPI_Sequence diagram" {
  node [shape=box,style="rounded,filled",fillcolor="#F0F5FA",color="#40566D",fontname="DejaVu Sans",fontsize=10,margin=".13,.09"];
  edge [color="#506477",fontname="DejaVu Sans",fontsize=9,arrowsize=.75];
 p0_0 [label="Host rank 0",pos="0.0,0!",pin=true,fillcolor="#DCE8F3"];
-p1_0 [label="MMIO target 0\nopenMSP430 BackBone",pos="3.65,0!",pin=true,fillcolor="#DCE8F3"];
+p1_0 [label="MMIO target 0\nBackBone Bus",pos="3.65,0!",pin=true,fillcolor="#DCE8F3"];
 p2_0 [label="MPI endpoint 0",pos="7.3,0!",pin=true,fillcolor="#DCE8F3"];
 p3_0 [label="Ordered fabric",pos="10.95,0!",pin=true,fillcolor="#DCE8F3"];
 p4_0 [label="MPI endpoint 1",pos="14.6,0!",pin=true,fillcolor="#DCE8F3"];
-p5_0 [label="MMIO target 1\nopenMSP430 BackBone",pos="18.25,0!",pin=true,fillcolor="#DCE8F3"];
+p5_0 [label="MMIO target 1\nBackBone Bus",pos="18.25,0!",pin=true,fillcolor="#DCE8F3"];
 p6_0 [label="Host rank 1",pos="21.9,0!",pin=true,fillcolor="#DCE8F3"];
 p0_1 [label="",shape=point,width=.015,height=.015,pos="0.0,-0.73!",pin=true,color="#95A6B6"];
 p0_0 -> p0_1 [label="",style=dashed,arrowhead=none,color="#95A6B6"];

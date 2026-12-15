@@ -60,7 +60,7 @@ class peripheral_uvm_driver extends uvm_driver #(peripheral_uvm_sequence_item);
     vif.reset_bus();
     forever begin
       seq_item_port.get_next_item(req);
-      vif.bus_xfer(req.we, req.addr, req.wdata, req.rdata, req.err);
+      vif.bus_xfer(req.we, req.addr, req.wdata, req.rdata);
       if (req.post_delay > 0) vif.wait_cycles(req.post_delay);
       ap.write(req);
       seq_item_port.item_done();

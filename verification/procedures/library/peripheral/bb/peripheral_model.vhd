@@ -45,34 +45,24 @@ use work.peripheral_bb_pkg.all;
 
 package peripheral_types_model_pkg is
 
-  procedure check_mpi_resp(
+  procedure check_bb_word(
     constant label_s  : in string;
-    constant is_write : in std_logic;
-    constant dut_err  : in std_logic;
-    constant exp_err  : in std_logic;
-    constant dut_data : in std_logic_vector(31 downto 0);
-    constant exp_data : in std_logic_vector(31 downto 0)
+    constant dut_data : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    constant exp_data : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
   );
 
 end package peripheral_types_model_pkg;
 
 package body peripheral_types_model_pkg is
-  procedure check_mpi_resp(
+  procedure check_bb_word(
     constant label_s  : in string;
-    constant is_write : in std_logic;
-    constant dut_err  : in std_logic;
-    constant exp_err  : in std_logic;
-    constant dut_data : in std_logic_vector(31 downto 0);
-    constant exp_data : in std_logic_vector(31 downto 0)
+    constant dut_data : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    constant exp_data : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
   ) is
   begin
-    assert dut_err = exp_err
-      report "MPI BB " & label_s & " err mismatch" severity failure;
-    if is_write = '0' and exp_err = '0' then
-      assert dut_data = exp_data
-        report "MPI BB " & label_s & " data mismatch: got " & to_hstring(dut_data) &
-               " expected " & to_hstring(exp_data)
-        severity failure;
-    end if;
+    assert dut_data = exp_data
+      report "MPI BB " & label_s & " per_dout mismatch: got " & to_hstring(dut_data) &
+             " expected " & to_hstring(exp_data)
+      severity failure;
   end procedure;
 end package body peripheral_types_model_pkg;

@@ -50,91 +50,107 @@ entity peripheral_types_testbench is
 end entity peripheral_types_testbench;
 
 architecture test of peripheral_types_testbench is
-  signal clk       : std_logic := '0';
-  signal rst       : std_logic := '1';
-  signal bb_addr_i : std_logic_vector(31 downto 0) := (others => '0');
-  signal bb_din_i  : std_logic_vector(31 downto 0) := (others => '0');
-  signal bb_en_i   : std_logic := '0';
-  signal bb_we_i   : std_logic := '0';
-  signal bb_dout_o : std_logic_vector(31 downto 0);
-  signal bb_ack_o  : std_logic;
-  signal bb_err_o  : std_logic;
-  signal irq       : std_logic;
+  signal mclk     : std_logic := '0';
+  signal puc_rst  : std_logic := '1';
+  signal per_addr : std_logic_vector(BB_ADDR_WIDTH - 1 downto 0) := (others => '0');
+  signal per_din  : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal per_en   : std_logic := '0';
+  signal per_we   : std_logic_vector(BB_WE_WIDTH - 1 downto 0)   := "00";
+  signal per_dout : std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+  signal irq      : std_logic;
 begin
-  clk <= not clk after 5 ns;
+  mclk <= not mclk after 5 ns;
 
   dut : entity work.peripheral_types_design
+    generic map (BASE_ADDR => BB_BASE_ADDR)
     port map (
-      clk => clk,
-      rst => rst,
-      bb_addr_i => bb_addr_i,
-      bb_din_i  => bb_din_i,
-      bb_en_i   => bb_en_i,
-      bb_we_i   => bb_we_i,
-      bb_dout_o => bb_dout_o,
-      bb_ack_o  => bb_ack_o,
-      bb_err_o  => bb_err_o,
-      irq => irq
+      mclk     => mclk,
+      puc_rst  => puc_rst,
+      per_addr => per_addr,
+      per_din  => per_din,
+      per_en   => per_en,
+      per_we   => per_we,
+      per_dout => per_dout,
+      irq      => irq
     );
 
   stimulus : process
-    variable rdata : std_logic_vector(31 downto 0);
-    variable err   : std_logic;
-
     procedure reset_bus is
     begin
-      rst       <= '1';
-      bb_addr_i <= (others => '0');
-      bb_din_i  <= (others => '0');
-      bb_en_i   <= '0';
-      bb_we_i   <= '0';
-      wait until falling_edge(clk);
-      wait until falling_edge(clk);
-      rst       <= '0';
-      wait until falling_edge(clk);
+      puc_rst  <= '1';
+      per_addr <= (others => '0');
+      per_din  <= (others => '0');
+      per_en   <= '0';
+      per_we   <= "00";
+      wait until falling_edge(mclk);
+      wait until falling_edge(mclk);
+      puc_rst  <= '0';
+      wait until falling_edge(mclk);
     end procedure;
 
-    procedure do_op(
-      constant lbl      : in string;
-      constant we       : in std_logic;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
+    procedure bb_write(
+      constant lbl  : in string;
+      constant addr : in std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+      constant val  : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+      constant we   : in std_logic_vector(BB_WE_WIDTH - 1 downto 0)
     ) is
     begin
-      wait until falling_edge(clk);
-      bb_addr_i <= addr;
-      bb_din_i  <= wdata;
-      bb_we_i   <= we;
-      bb_en_i   <= '1';
+      wait until falling_edge(mclk);
+      per_addr <= addr;
+      per_din  <= val;
+      per_en   <= '1';
+      per_we   <= we;
       wait for 1 ns;
-      while bb_ack_o = '0' and bb_err_o = '0' loop
-        wait until rising_edge(clk);
-        wait for 1 ns;
-      end loop;
-      err   := bb_err_o;
-      rdata := bb_dout_o;
-      wait until rising_edge(clk);
-      wait until falling_edge(clk);
-      bb_en_i <= '0';
-      check_mpi_resp(lbl, we, err, exp_err, rdata, exp_data);
+      check_bb_word(lbl & "_or_bus", per_dout, x"0000");
+      wait until rising_edge(mclk);
+      wait until falling_edge(mclk);
+      per_en <= '0';
+      per_we <= "00";
+    end procedure;
+
+    procedure bb_read(
+      constant lbl     : in string;
+      constant addr    : in std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+      constant exp_val : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
+    ) is
+    begin
+      wait until falling_edge(mclk);
+      per_addr <= addr;
+      per_din  <= (others => '0');
+      per_en   <= '1';
+      per_we   <= "00";
+      wait for 1 ns;
+      check_bb_word(lbl, per_dout, exp_val);
+      wait until rising_edge(mclk);
+      wait until falling_edge(mclk);
+      per_en <= '0';
     end procedure;
   begin
     reset_bus;
-    do_op("read_n",   '0', x"00000000", x"00000000", x"00000001", '0');
-    do_op("enable",   '1', x"00002004", x"00000001", x"00000000", '0');
-    do_op("status",   '0', x"00002004", x"00000000", x"00000000", '0');
-    do_op("tx_size",  '1', x"00002000", x"00000002", x"00000000", '0');
-    do_op("tx_f0",    '1', x"00002000", x"CAFE0001", x"00000000", '0');
-    do_op("tx_f1",    '1', x"00002000", x"BEEF0002", x"00000000", '0');
+    bb_read ("read_n",    std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"0001");
+    bb_write("enable",    std_logic_vector(unsigned(BB_BASE_WORD) + 2), x"0001", "11");
+    bb_read ("status0",   std_logic_vector(unsigned(BB_BASE_WORD) + 3), x"0000");
+    bb_write("byte_init", std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"1234", "11");
+    bb_write("byte_lo",   std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"00EF", "01");
+    bb_write("byte_hi",   std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"BE00", "10");
+    bb_read ("byte_chk",  std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"BEEF");
+    bb_write("tx_sz_lo",  std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0002", "11");
+    bb_write("tx_sz_hi",  std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"0000", "11");
+    bb_write("tx_f0_lo",  std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0001", "11");
+    bb_write("tx_f0_hi",  std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"CAFE", "11");
+    bb_write("tx_f1_lo",  std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0002", "11");
+    bb_write("tx_f1_hi",  std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"BEEF", "11");
     for k in 1 to 6 loop
-      wait until rising_edge(clk);
+      wait until rising_edge(mclk);
     end loop;
-    do_op("rx_size",  '0', x"00002000", x"00000000", x"00000002", '0');
-    do_op("rx_f0",    '0', x"00002000", x"00000000", x"CAFE0001", '0');
-    do_op("rx_f1",    '0', x"00002000", x"00000000", x"BEEF0002", '0');
-    do_op("err_reg",  '0', x"00002008", x"00000000", x"00000000", '1');
+    bb_read ("status1",   std_logic_vector(unsigned(BB_BASE_WORD) + 3), x"0001");
+    bb_read ("rx_sz_lo",  std_logic_vector(unsigned(BB_BASE_WORD) + 6), x"0002");
+    bb_read ("rx_sz_hi",  std_logic_vector(unsigned(BB_BASE_WORD) + 7), x"0000");
+    bb_read ("rx_f0_lo",  std_logic_vector(unsigned(BB_BASE_WORD) + 6), x"0001");
+    bb_read ("rx_f0_hi",  std_logic_vector(unsigned(BB_BASE_WORD) + 7), x"CAFE");
+    bb_read ("rx_f1_lo",  std_logic_vector(unsigned(BB_BASE_WORD) + 6), x"0002");
+    bb_read ("rx_f1_hi",  std_logic_vector(unsigned(BB_BASE_WORD) + 7), x"BEEF");
+    bb_read ("unsel_or",  "00000000010000", x"0000");
     report "Peripheral procedures BB MPI PASS" severity note;
     finish;
     wait;

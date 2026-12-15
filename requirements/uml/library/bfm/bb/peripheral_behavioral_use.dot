@@ -6,7 +6,7 @@ host [label="<<actor>>\nApplication / driver",shape=plaintext];
 peer [label="<<actor>>\nPeer endpoint",shape=plaintext];
 irq [label="<<actor>>\nInterrupt service",shape=plaintext];
 verify [label="<<actor>>\nVerification engineer",shape=plaintext];
-subgraph cluster_mpi { label="MPI system boundary: openMSP430 BackBone"; color="#AABBCD"; style=rounded;
+subgraph cluster_mpi { label="MPI system boundary: BackBone Bus"; color="#AABBCD"; style=rounded;
 stage [label="Stage message",shape=ellipse];
 send [label="Send message",shape=ellipse];
 filter [label="Post receive filter",shape=ellipse];

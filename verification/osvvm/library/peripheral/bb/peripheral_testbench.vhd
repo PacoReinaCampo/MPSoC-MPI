@@ -52,98 +52,121 @@ entity peripheral_osvvm_testbench is
 end entity peripheral_osvvm_testbench;
 
 architecture test of peripheral_osvvm_testbench is
-  signal clk       : std_logic := '0';
-  signal rst       : std_logic := '1';
-  signal bb_addr_i : std_logic_vector(31 downto 0) := (others => '0');
-  signal bb_din_i  : std_logic_vector(31 downto 0) := (others => '0');
-  signal bb_en_i   : std_logic := '0';
-  signal bb_we_i   : std_logic := '0';
-  signal bb_dout_o : std_logic_vector(31 downto 0);
-  signal bb_ack_o  : std_logic;
-  signal bb_err_o  : std_logic;
-  signal irq       : std_logic;
+  signal mclk     : std_logic := '0';
+  signal puc_rst  : std_logic := '1';
+  signal per_addr : std_logic_vector(BB_ADDR_WIDTH - 1 downto 0) := (others => '0');
+  signal per_din  : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal per_en   : std_logic := '0';
+  signal per_we   : std_logic_vector(BB_WE_WIDTH - 1 downto 0)   := "00";
+  signal per_dout : std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+  signal irq      : std_logic;
 begin
-  clk <= not clk after 5 ns;
+  mclk <= not mclk after 5 ns;
 
   dut : entity work.peripheral_osvvm_design
+    generic map (BASE_ADDR => BB_BASE_ADDR)
     port map (
-      clk => clk,
-      rst => rst,
-      bb_addr_i => bb_addr_i,
-      bb_din_i  => bb_din_i,
-      bb_en_i   => bb_en_i,
-      bb_we_i   => bb_we_i,
-      bb_dout_o => bb_dout_o,
-      bb_ack_o  => bb_ack_o,
-      bb_err_o  => bb_err_o,
-      irq => irq
+      mclk     => mclk,
+      puc_rst  => puc_rst,
+      per_addr => per_addr,
+      per_din  => per_din,
+      per_en   => per_en,
+      per_we   => per_we,
+      per_dout => per_dout,
+      irq      => irq
     );
 
   stimulus : process
-    variable cov   : bus_cov_bins_t := init_bus_cov;
-    variable rdata : std_logic_vector(31 downto 0);
-    variable err   : std_logic;
+    variable cov : bus_cov_bins_t := init_bus_cov;
 
     procedure reset_bus is
     begin
-      rst       <= '1';
-      bb_addr_i <= (others => '0');
-      bb_din_i  <= (others => '0');
-      bb_en_i   <= '0';
-      bb_we_i   <= '0';
-      wait until falling_edge(clk);
-      wait until falling_edge(clk);
-      rst       <= '0';
-      wait until falling_edge(clk);
+      puc_rst  <= '1';
+      per_addr <= (others => '0');
+      per_din  <= (others => '0');
+      per_en   <= '0';
+      per_we   <= "00";
+      wait until falling_edge(mclk);
+      wait until falling_edge(mclk);
+      puc_rst  <= '0';
+      wait until falling_edge(mclk);
     end procedure;
 
-    procedure do_op(
-      constant we       : in std_logic;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
+    procedure bb_write(
+      constant addr : in std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+      constant val  : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+      constant we   : in std_logic_vector(BB_WE_WIDTH - 1 downto 0)
     ) is
     begin
-      wait until falling_edge(clk);
-      bb_addr_i <= addr;
-      bb_din_i  <= wdata;
-      bb_we_i   <= we;
-      bb_en_i   <= '1';
+      wait until falling_edge(mclk);
+      per_addr <= addr;
+      per_din  <= val;
+      per_en   <= '1';
+      per_we   <= we;
       wait for 1 ns;
-      while bb_ack_o = '0' and bb_err_o = '0' loop
-        wait until rising_edge(clk);
-        wait for 1 ns;
-      end loop;
-      err   := bb_err_o;
-      rdata := bb_dout_o;
-      wait until rising_edge(clk);
-      wait until falling_edge(clk);
-      bb_en_i <= '0';
-      assert err = exp_err report "OSVVM MPI BB err mismatch" severity failure;
-      if we = '0' and exp_err = '0' then
-        assert rdata = exp_data report "OSVVM MPI BB rdata mismatch" severity failure;
-      end if;
+      assert per_dout = x"0000"
+        report "OSVVM MPI BB per_dout non-zero during write" severity failure;
+      wait until rising_edge(mclk);
+      wait until falling_edge(mclk);
+      per_en <= '0';
+      per_we <= "00";
+    end procedure;
+
+    procedure bb_read(
+      constant addr    : in std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+      constant exp_val : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
+    ) is
+    begin
+      wait until falling_edge(mclk);
+      per_addr <= addr;
+      per_din  <= (others => '0');
+      per_en   <= '1';
+      per_we   <= "00";
+      wait for 1 ns;
+      assert per_dout = exp_val
+        report "OSVVM MPI BB per_dout mismatch: got " & to_hstring(per_dout) &
+               " expected " & to_hstring(exp_val)
+        severity failure;
+      wait until rising_edge(mclk);
+      wait until falling_edge(mclk);
+      per_en <= '0';
     end procedure;
   begin
     reset_bus;
-    do_op('0', x"00000000", x"00000000", x"00000001", '0');
+    -- 1. Read module count N=1
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 0), x"0001");
     mark_bus_bin(cov, COV_BIN_READ_N);
-    do_op('1', x"00002004", x"00000001", x"00000000", '0');
-    do_op('0', x"00002004", x"00000000", x"00000000", '0');
-    mark_bus_bin(cov, COV_BIN_ENABLE);
-    do_op('1', x"00002000", x"00000002", x"00000000", '0');
-    do_op('1', x"00002000", x"CAFE0001", x"00000000", '0');
-    do_op('1', x"00002000", x"BEEF0002", x"00000000", '0');
+    -- 2. Enable endpoint 0 & check status
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 2), x"0001", "11");
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 3), x"0000");
+    -- 3. Byte-lane writes (per_we(0), per_we(1))
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"1234", "11");
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"00EF", "01");
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"BE00", "10");
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"BEEF");
+    mark_bus_bin(cov, COV_BIN_BYTE_WE);
+    -- 4. Send 2-flit 32-bit packet through NoC loopback
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0002", "11");
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"0000", "11");
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0001", "11");
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"CAFE", "11");
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 4), x"0002", "11");
+    bb_write(std_logic_vector(unsigned(BB_BASE_WORD) + 5), x"BEEF", "11");
     for k in 1 to 6 loop
-      wait until rising_edge(clk);
+      wait until rising_edge(mclk);
     end loop;
-    do_op('0', x"00002000", x"00000000", x"00000002", '0');
-    do_op('0', x"00002000", x"00000000", x"CAFE0001", '0');
-    do_op('0', x"00002000", x"00000000", x"BEEF0002", '0');
+    -- 5. Read status and 2-flit packet from ingress FIFO
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 3), x"0001");
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 6), x"0002");
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 7), x"0000");
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 6), x"0001");
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 7), x"CAFE");
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 6), x"0002");
+    bb_read (std_logic_vector(unsigned(BB_BASE_WORD) + 7), x"BEEF");
     mark_bus_bin(cov, COV_BIN_LOOPBACK);
-    do_op('0', x"00002008", x"00000000", x"00000000", '1');
-    mark_bus_bin(cov, COV_BIN_ERROR);
+    -- 6. Unselected address must drive 0x0000 (BackBone Bus OR-bus)
+    bb_read ("00000000010000", x"0000");
+    mark_bus_bin(cov, COV_BIN_OR_BUS);
     assert all_bus_bins_covered(cov) report "OSVVM MPI BB coverage incomplete" severity failure;
     report "Peripheral osvvm BB MPI PASS" severity note;
     finish;

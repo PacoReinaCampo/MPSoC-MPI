@@ -11,7 +11,7 @@
 //                                                                            //
 //              MPSoC-NoC Verification Template                               //
 //              Tasks BFM Model Interface                                     //
-//              openMSP430 BackBone Bus Interface                             //
+//              BackBone Bus Interface                                        //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2022-2025 by the author(s)
@@ -116,7 +116,7 @@ interface peripheral_design_if (
     read_reg (BB_BASE_WORD + 14'd0, 16'h12ef);
     write_reg(BB_BASE_WORD + 14'd1, 16'hbe00, 2'b10);
     read_reg (BB_BASE_WORD + 14'd1, 16'hbea5);
-    // Unselected address must drive 0x0000 (openMSP430 OR-bus)
+    // Unselected address must drive 0x0000 (BackBone Bus OR-bus)
     read_reg (14'h0010, 16'h0000);
   endtask
 endinterface

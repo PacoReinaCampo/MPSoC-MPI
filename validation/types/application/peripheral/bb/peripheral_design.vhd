@@ -47,21 +47,20 @@ package peripheral_types_design_pkg is
 
   component peripheral_types_design is
     generic (
-      NOC_FLIT_WIDTH : integer := 32;
-      SIZE           : integer := 16;
-      N              : integer := 1
+      BASE_ADDR      : std_logic_vector(14 downto 0) := BB_BASE_ADDR;
+      NOC_FLIT_WIDTH : integer                       := 32;
+      SIZE           : integer                       := 16;
+      N              : integer                       := 1
     );
     port (
-      clk       : in  std_logic;
-      rst       : in  std_logic;
-      bb_addr_i : in  std_logic_vector(31 downto 0);
-      bb_din_i  : in  std_logic_vector(31 downto 0);
-      bb_en_i   : in  std_logic;
-      bb_we_i   : in  std_logic;
-      bb_dout_o : out std_logic_vector(31 downto 0);
-      bb_ack_o  : out std_logic;
-      bb_err_o  : out std_logic;
-      irq       : out std_logic
+      mclk     : in  std_logic;
+      puc_rst  : in  std_logic;
+      per_addr : in  std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+      per_din  : in  std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+      per_en   : in  std_logic;
+      per_we   : in  std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+      per_dout : out std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+      irq      : out std_logic
     );
   end component peripheral_types_design;
 
@@ -74,34 +73,34 @@ use work.peripheral_bb_pkg.all;
 
 entity peripheral_types_design is
   generic (
-    NOC_FLIT_WIDTH : integer := 32;
-    SIZE           : integer := 16;
-    N              : integer := 1
+    BASE_ADDR      : std_logic_vector(14 downto 0) := BB_BASE_ADDR;
+    NOC_FLIT_WIDTH : integer                       := 32;
+    SIZE           : integer                       := 16;
+    N              : integer                       := 1
   );
   port (
-      clk       : in  std_logic;
-      rst       : in  std_logic;
-      bb_addr_i : in  std_logic_vector(31 downto 0);
-      bb_din_i  : in  std_logic_vector(31 downto 0);
-      bb_en_i   : in  std_logic;
-      bb_we_i   : in  std_logic;
-      bb_dout_o : out std_logic_vector(31 downto 0);
-      bb_ack_o  : out std_logic;
-      bb_err_o  : out std_logic;
-      irq       : out std_logic
+    mclk     : in  std_logic;
+    puc_rst  : in  std_logic;
+    per_addr : in  std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+    per_din  : in  std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    per_en   : in  std_logic;
+    per_we   : in  std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+    per_dout : out std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    irq      : out std_logic
   );
 end entity peripheral_types_design;
 
 architecture rtl of peripheral_types_design is
   component peripheral_mpi_bb is
     generic (
-      NOC_FLIT_WIDTH : integer := 32;
-      SIZE           : integer := 16;
-      N              : integer := 1
+      BASE_ADDR      : std_logic_vector(14 downto 0) := BB_BASE_ADDR;
+      NOC_FLIT_WIDTH : integer                       := 32;
+      SIZE           : integer                       := 16;
+      N              : integer                       := 1
     );
     port (
-      clk           : in  std_logic;
-      rst           : in  std_logic;
+      mclk          : in  std_logic;
+      puc_rst       : in  std_logic;
       noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
       noc_out_last  : out std_logic_vector(N-1 downto 0);
       noc_out_valid : out std_logic_vector(N-1 downto 0);
@@ -110,14 +109,12 @@ architecture rtl of peripheral_types_design is
       noc_in_last   : in  std_logic_vector(N-1 downto 0);
       noc_in_valid  : in  std_logic_vector(N-1 downto 0);
       noc_in_ready  : out std_logic_vector(N-1 downto 0);
-      bb_addr_i : in  std_logic_vector(31 downto 0);
-      bb_din_i  : in  std_logic_vector(31 downto 0);
-      bb_en_i   : in  std_logic;
-      bb_we_i   : in  std_logic;
-      bb_dout_o : out std_logic_vector(31 downto 0);
-      bb_ack_o  : out std_logic;
-      bb_err_o  : out std_logic;
-      irq       : out std_logic
+      per_addr      : in  std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+      per_din       : in  std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+      per_en        : in  std_logic;
+      per_we        : in  std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+      per_dout      : out std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+      irq           : out std_logic
     );
   end component peripheral_mpi_bb;
 
@@ -128,13 +125,14 @@ architecture rtl of peripheral_types_design is
 begin
   dut : peripheral_mpi_bb
     generic map (
+      BASE_ADDR      => BASE_ADDR,
       NOC_FLIT_WIDTH => NOC_FLIT_WIDTH,
       SIZE           => SIZE,
       N              => N
     )
     port map (
-      clk           => clk,
-      rst           => rst,
+      mclk          => mclk,
+      puc_rst       => puc_rst,
       noc_out_flit  => noc_loop_flit,
       noc_out_last  => noc_loop_last,
       noc_out_valid => noc_loop_valid,
@@ -143,13 +141,11 @@ begin
       noc_in_last   => noc_loop_last,
       noc_in_valid  => noc_loop_valid,
       noc_in_ready  => noc_loop_ready,
-      bb_addr_i => bb_addr_i,
-      bb_din_i  => bb_din_i,
-      bb_en_i   => bb_en_i,
-      bb_we_i   => bb_we_i,
-      bb_dout_o => bb_dout_o,
-      bb_ack_o  => bb_ack_o,
-      bb_err_o  => bb_err_o,
+      per_addr      => per_addr,
+      per_din       => per_din,
+      per_en        => per_en,
+      per_we        => per_we,
+      per_dout      => per_dout,
       irq           => irq
     );
 end architecture rtl;

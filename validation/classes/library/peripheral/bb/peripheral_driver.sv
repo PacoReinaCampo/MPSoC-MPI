@@ -57,7 +57,7 @@ class peripheral_driver;
     peripheral_transaction tr;
     for (int i = 0; i < count; i++) begin
       gen2drv.get(tr);
-      vif.bus_xfer(tr.we, tr.addr, tr.wdata, tr.rdata, tr.err);
+      vif.bus_xfer(tr.we, tr.addr, tr.wdata, tr.rdata);
       if (tr.post_delay > 0) vif.wait_cycles(tr.post_delay);
       drv2mon.put(tr);
     end

@@ -47,10 +47,10 @@ use work.peripheral_bb_pkg.all;
 
 package peripheral_osvvm_model_pkg is
 
-  constant COV_BIN_READ_N   : natural := 0;
-  constant COV_BIN_ENABLE   : natural := 1;
-  constant COV_BIN_LOOPBACK : natural := 2;
-  constant COV_BIN_ERROR    : natural := 3;
+  constant COV_BIN_READ_N    : natural := 0;
+  constant COV_BIN_BYTE_WE   : natural := 1;
+  constant COV_BIN_LOOPBACK  : natural := 2;
+  constant COV_BIN_OR_BUS    : natural := 3;
 
   subtype bus_cov_bins_t is CovBinType(0 to 3);
 

@@ -17,10 +17,10 @@ ep0 [label="<<component>>\nBB MPI endpoint rank 0"];
 net [label="<<component>>\nOrdered message fabric"];
 ep1 [label="<<component>>\nBB MPI endpoint rank 1"];
 cpu1 [label="<<executionEnvironment>>\nProcessor rank 1 / driver"];
-cpu0 -> ep0 [label="openMSP430 BackBone",dir=both];
+cpu0 -> ep0 [label="BackBone Bus",dir=both];
 ep0 -> net [label="ready/valid",dir=both];
 net -> ep1 [label="ready/valid",dir=both];
-ep1 -> cpu1 [label="openMSP430 BackBone",dir=both];
+ep1 -> cpu1 [label="BackBone Bus",dir=both];
 }
 rtl -> ep0 [label="<<deploy>>",style=dashed];
 rtl -> ep1 [label="<<deploy>>",style=dashed];
