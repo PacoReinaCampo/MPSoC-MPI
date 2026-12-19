@@ -43,7 +43,16 @@
 ###################################################################################
 
 # Package the AXI4 slave and its RTL sources.
-set ip_dir [file normalize ../ip]
+set script_dir [file dirname [file normalize [info script]]]
+set ip_dir [file normalize $script_dir/../ip]
+set rtl_dir [file normalize $script_dir/../../../../../rtl]
+
+set sources [list \
+  $rtl_dir/verilog/code/core/peripheral_noc_buffer.sv \
+  $rtl_dir/verilog/code/core/peripheral_mpi_buffer_endpoint.sv \
+  $rtl_dir/verilog/code/core/peripheral_mpi_buffer.sv \
+  $rtl_dir/verilog/code/peripheral/axi4/peripheral_mpi_axi4.sv]
+
 file mkdir $ip_dir/src
 set top peripheral_mpi_axi4_verilog
 

@@ -43,7 +43,17 @@
 ###################################################################################
 
 # Package the APB4 peripheral and its RTL sources.
-set ip_dir [file normalize ../ip]
+set script_dir [file dirname [file normalize [info script]]]
+set ip_dir [file normalize $script_dir/../ip]
+set rtl_dir [file normalize $script_dir/../../../../../rtl]
+
+set sources [list \
+  $rtl_dir/vhdl/code/pkg/core/vhdl_pkg.vhd \
+  $rtl_dir/vhdl/code/core/peripheral_noc_buffer.vhd \
+  $rtl_dir/vhdl/code/core/peripheral_mpi_buffer_endpoint.vhd \
+  $rtl_dir/vhdl/code/core/peripheral_mpi_buffer.vhd \
+  $rtl_dir/vhdl/code/peripheral/apb4/peripheral_mpi_apb4.vhd]
+
 file mkdir $ip_dir/src
 set top peripheral_mpi_apb4_vhdl
 
