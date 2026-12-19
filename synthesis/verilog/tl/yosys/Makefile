@@ -9,7 +9,7 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              MPSoC-SPRAM CPU                                                  ##
+##              MPSoC-MPI CPU                                                    ##
 ##              Synthesis Test Makefile                                          ##
 ##                                                                               ##
 ###################################################################################
@@ -42,10 +42,21 @@
 ##                                                                               ##
 ###################################################################################
 
+SV2V ?= sv2v
+export PATH := $(PATH):$(HOME)/.local/bin
+
+SOURCES = ../../../../rtl/verilog/code/core/peripheral_noc_buffer.sv \
+          ../../../../rtl/verilog/code/core/peripheral_mpi_buffer_endpoint.sv \
+          ../../../../rtl/verilog/code/core/peripheral_mpi_buffer.sv \
+          ../../../../rtl/verilog/code/peripheral/tl/peripheral_mpi_tl.sv
+
+.PHONY: all synthesize clean
+
 all: synthesize
 
 synthesize:
+	$(SV2V) -DSYNTHESIS --top=peripheral_mpi_tl $(SOURCES) > system.v
 	yosys -s system.ys
 
 clean:
-	rm -rf *.edif
+	rm -f system.v system.edif abc.history

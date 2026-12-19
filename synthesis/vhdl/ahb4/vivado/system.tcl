@@ -9,7 +9,7 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              MPSoC-UART CPU                                                   ##
+##              MPSoC-MPI CPU                                                    ##
 ##              Synthesis Test Makefile                                          ##
 ##                                                                               ##
 ###################################################################################
@@ -42,27 +42,27 @@
 ##                                                                               ##
 ###################################################################################
 
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/ahb4/pkg/mpsoc_uart_ahb4_pkg.vhd
+set sources [list \
+  ../../../../rtl/vhdl/code/pkg/core/vhdl_pkg.vhd \
+  ../../../../rtl/vhdl/code/core/peripheral_noc_buffer.vhd \
+  ../../../../rtl/vhdl/code/core/peripheral_mpi_buffer_endpoint.vhd \
+  ../../../../rtl/vhdl/code/core/peripheral_mpi_buffer.vhd \
+  ../../../../rtl/vhdl/code/peripheral/ahb4/peripheral_mpi_ahb4.vhd]
 
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/ahb4/core/mpsoc_bridge_apb2ahb.vhd
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/ahb4/core/mpsoc_ahb4_uart.vhd
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/ahb4/core/mpsoc_uart_fifo.vhd
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/ahb4/core/mpsoc_uart_interrupt.vhd
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/ahb4/core/mpsoc_uart_rx.vhd
-read_vhdl -vhdl2008 ../../../../rtl/vhdl/ahb4/core/mpsoc_uart_tx.vhd
-
-read_vhdl -vhdl2008 mpsoc_uart_synthesis.vhd
-
+read_vhdl -vhdl2008 $sources
 read_xdc system.xdc
 
-synth_design -part xc7z020-clg484-1 -top mpsoc_uart_synthesis
+synth_design -part xc7z020clg484-1 -mode out_of_context -top peripheral_mpi_ahb4
 
 opt_design
 place_design
 route_design
 
-report_utilization
-report_timing
+report_utilization -file utilization.rpt
+report_timing_summary -file timing.rpt
 
 write_edif -force system.edif
-write_bitstream -force system.bit
+write_checkpoint -force system.dcp
+
+close_project
+source package.tcl

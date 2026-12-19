@@ -140,10 +140,10 @@ module peripheral_mpi_buffer_endpoint #(
   reg                       enabled;
   reg                       nxt_enabled;
 
-  reg                       if_fifo_in_en;
+  wire                      if_fifo_in_en;
   reg                       if_fifo_in_ack;
   reg  [              31:0] if_fifo_in_data;
-  reg                       if_fifo_out_en;
+  wire                      if_fifo_out_en;
   reg                       if_fifo_out_ack;
 
   // State register
@@ -194,23 +194,21 @@ module peripheral_mpi_buffer_endpoint #(
 
   assign out_flit = bus_data_in;
 
+  assign if_fifo_in_en  = bus_en & !bus_we & (bus_addr[5:2] == 4'h0);
+  assign if_fifo_out_en = bus_en &  bus_we & (bus_addr[5:2] == 4'h0);
+
   always @(*) begin
     bus_ack        = 0;
     bus_err        = 0;
     bus_data_out   = 32'hx;
     nxt_enabled    = enabled;
 
-    if_fifo_in_en  = 1'b0;
-    if_fifo_out_en = 1'b0;
-
     if (bus_en) begin
       if (bus_addr[5:2] == 4'h0) begin
         if (!bus_we) begin
-          if_fifo_in_en = 1'b1;
           bus_ack       = if_fifo_in_ack;
           bus_data_out  = if_fifo_in_data;
         end else begin
-          if_fifo_out_en = 1'b1;
           bus_ack        = if_fifo_out_ack;
         end
       end else if (bus_addr[5:2] == 4'h1) begin
@@ -289,7 +287,7 @@ module peripheral_mpi_buffer_endpoint #(
     out_valid       = 1'b0;  // no flit
     nxt_size_out    = size_out;  // keep size
     if_fifo_out_ack = 1'b0;  // don't acknowledge
-    out_last        = 1'bx;  // Default is undefined
+    out_last        = 1'b0;  // Only the final flit ends the packet
 
     case (state_out)
       OUT_IDLE: begin
@@ -353,7 +351,7 @@ module peripheral_mpi_buffer_endpoint #(
         // forwarded in this state. The essential difference to the
         // FIRST state is in the output type which can here be
         // PAYLOAD or LAST
-        if (bus_we && bus_en) begin
+        if (if_fifo_out_en) begin
           // When the bus writes, the data is statically assigned
           // to out_flit. Set out_valid to signal the flit should
           // be output
@@ -419,9 +417,9 @@ module peripheral_mpi_buffer_endpoint #(
     nxt_control_flit    = control_flit;
 
     // Ingress part
-    ingress_valid       = noc_in_valid;
+    ingress_valid       = noc_in_valid & !control_pending;
     ingress_last        = noc_in_last;
-    if ((noc_in_valid & !control_pending) && (noc_in_flit[26:24] == 3'b111) && !noc_in_flit[0]) begin
+    if ((noc_in_valid & noc_in_ready) && (noc_in_flit[26:24] == 3'b111) && !noc_in_flit[0]) begin
       nxt_control_pending     = 1'b1;
       nxt_control_flit[31:27] = noc_in_flit[23:19];
       nxt_control_flit[26:24] = 3'b111;

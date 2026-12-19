@@ -43,7 +43,16 @@
 :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 @echo off
-call ../../../../settings64_yosys.bat
+cd /d "%~dp0" || exit /b 1
+call ..\..\..\..\settings64_yosys.bat
+
+if not defined SV2V set "SV2V=sv2v"
+"%SV2V%" -DSYNTHESIS --top=peripheral_mpi_axi4 ^
+  ../../../../rtl/verilog/code/core/peripheral_noc_buffer.sv ^
+  ../../../../rtl/verilog/code/core/peripheral_mpi_buffer_endpoint.sv ^
+  ../../../../rtl/verilog/code/core/peripheral_mpi_buffer.sv ^
+  ../../../../rtl/verilog/code/peripheral/axi4/peripheral_mpi_axi4.sv > system.v
+if errorlevel 1 exit /b 1
 
 yosys -s system.ys
-pause
+exit /b %errorlevel%

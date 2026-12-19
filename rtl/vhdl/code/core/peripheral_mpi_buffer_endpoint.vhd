@@ -305,7 +305,7 @@ begin
   end process;
 
   -- Combinational part of output state machine
-  out_fsm_comb_proc : process (state_out, size_out, if_fifo_out_en, bus_data_in, out_ready, bus_we, bus_en)
+  out_fsm_comb_proc : process (state_out, size_out, if_fifo_out_en, bus_data_in, out_ready)
   begin
     -- default values
     out_valid       <= '0';         -- no flit
@@ -362,7 +362,7 @@ begin
       when OUT_PAYLOAD =>
         -- After the first flit (HEADER) further flits are
         -- forwarded in this state.
-        if bus_we = '1' and bus_en = '1' then
+        if if_fifo_out_en = '1' then
           out_valid <= '1';
 
           if size_out = to_unsigned(1, SIZE_WIDTH) then
@@ -420,9 +420,9 @@ begin
     nxt_control_flit    <= control_flit;
 
     -- Ingress part
-    ingress_valid <= noc_in_valid;
+    ingress_valid <= noc_in_valid and not control_pending;
     ingress_last  <= noc_in_last;
-    if (noc_in_valid = '1' and control_pending = '0') and (noc_in_flit(26 downto 24) = "111") and (noc_in_flit(0) = '0') then
+    if (noc_in_valid = '1' and control_pending = '0' and ingress_ready = '1') and (noc_in_flit(26 downto 24) = "111") and (noc_in_flit(0) = '0') then
       nxt_control_pending             <= '1';
       nxt_control_flit(31 downto 27)  <= noc_in_flit(23 downto 19);
       nxt_control_flit(26 downto 24)  <= "111";
