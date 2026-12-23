@@ -39,97 +39,113 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
 
+-- Declare the Wishbone target interface for the testbench.
 package peripheral_osvvm_design_pkg is
 
   component peripheral_osvvm_design is
     generic (
+      -- Configure the network payload and endpoint buffering.
       NOC_FLIT_WIDTH : integer := 32;
       SIZE           : integer := 16;
       N              : integer := 1
     );
     port (
-      clk      : in  std_logic;
-      rst      : in  std_logic;
-      wb_adr_i : in  std_logic_vector(31 downto 0);
-      wb_we_i  : in  std_logic;
-      wb_cyc_i : in  std_logic;
-      wb_stb_i : in  std_logic;
-      wb_dat_i : in  std_logic_vector(31 downto 0);
-      wb_dat_o : out std_logic_vector(31 downto 0);
-      wb_ack_o : out std_logic;
-      wb_err_o : out std_logic;
-      irq      : out std_logic
+      -- Clock and reset for synchronous transfers.
+      clk      : in    std_logic;
+      rst      : in    std_logic;
+      wb_adr_i : in    std_logic_vector(31 downto 0);
+      wb_we_i  : in    std_logic;
+      wb_cyc_i : in    std_logic;
+      wb_stb_i : in    std_logic;
+      wb_dat_i : in    std_logic_vector(31 downto 0);
+      wb_dat_o : out   std_logic_vector(31 downto 0);
+      wb_ack_o : out   std_logic;
+      wb_err_o : out   std_logic;
+      irq      : out   std_logic
     );
   end component peripheral_osvvm_design;
 
 end package peripheral_osvvm_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
+
+-- Expose the Wishbone interface of the target under test.
 
 entity peripheral_osvvm_design is
   generic (
+    -- Configure the network payload and endpoint buffering.
     NOC_FLIT_WIDTH : integer := 32;
     SIZE           : integer := 16;
     N              : integer := 1
   );
   port (
-      clk      : in  std_logic;
-      rst      : in  std_logic;
-      wb_adr_i : in  std_logic_vector(31 downto 0);
-      wb_we_i  : in  std_logic;
-      wb_cyc_i : in  std_logic;
-      wb_stb_i : in  std_logic;
-      wb_dat_i : in  std_logic_vector(31 downto 0);
-      wb_dat_o : out std_logic_vector(31 downto 0);
-      wb_ack_o : out std_logic;
-      wb_err_o : out std_logic;
-      irq      : out std_logic
+    -- Clock and reset for synchronous transfers.
+    clk      : in    std_logic;
+    rst      : in    std_logic;
+    wb_adr_i : in    std_logic_vector(31 downto 0);
+    wb_we_i  : in    std_logic;
+    wb_cyc_i : in    std_logic;
+    wb_stb_i : in    std_logic;
+    wb_dat_i : in    std_logic_vector(31 downto 0);
+    wb_dat_o : out   std_logic_vector(31 downto 0);
+    wb_ack_o : out   std_logic;
+    wb_err_o : out   std_logic;
+    irq      : out   std_logic
   );
 end entity peripheral_osvvm_design;
 
+-- Loop transmitted flits back into the receive interface.
+
 architecture rtl of peripheral_osvvm_design is
+
   component peripheral_mpi_wb is
     generic (
+      -- Configure the network payload and endpoint buffering.
       NOC_FLIT_WIDTH : integer := 32;
       SIZE           : integer := 16;
       N              : integer := 1
     );
     port (
-      clk           : in  std_logic;
-      rst           : in  std_logic;
-      noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_out_last  : out std_logic_vector(N-1 downto 0);
-      noc_out_valid : out std_logic_vector(N-1 downto 0);
-      noc_out_ready : in  std_logic_vector(N-1 downto 0);
-      noc_in_flit   : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_in_last   : in  std_logic_vector(N-1 downto 0);
-      noc_in_valid  : in  std_logic_vector(N-1 downto 0);
-      noc_in_ready  : out std_logic_vector(N-1 downto 0);
-      wb_adr_i : in  std_logic_vector(31 downto 0);
-      wb_we_i  : in  std_logic;
-      wb_cyc_i : in  std_logic;
-      wb_stb_i : in  std_logic;
-      wb_dat_i : in  std_logic_vector(31 downto 0);
-      wb_dat_o : out std_logic_vector(31 downto 0);
-      wb_ack_o : out std_logic;
-      wb_err_o : out std_logic;
-      irq      : out std_logic
+      -- Clock and reset for synchronous transfers.
+      clk           : in    std_logic;
+      rst           : in    std_logic;
+      noc_out_flit  : out   std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_out_last  : out   std_logic_vector(N - 1 downto 0);
+      noc_out_valid : out   std_logic_vector(N - 1 downto 0);
+      noc_out_ready : in    std_logic_vector(N - 1 downto 0);
+      noc_in_flit   : in    std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_in_last   : in    std_logic_vector(N - 1 downto 0);
+      noc_in_valid  : in    std_logic_vector(N - 1 downto 0);
+      noc_in_ready  : out   std_logic_vector(N - 1 downto 0);
+      wb_adr_i      : in    std_logic_vector(31 downto 0);
+      wb_we_i       : in    std_logic;
+      wb_cyc_i      : in    std_logic;
+      wb_stb_i      : in    std_logic;
+      wb_dat_i      : in    std_logic_vector(31 downto 0);
+      wb_dat_o      : out   std_logic_vector(31 downto 0);
+      wb_ack_o      : out   std_logic;
+      wb_err_o      : out   std_logic;
+      irq           : out   std_logic
     );
   end component peripheral_mpi_wb;
 
-  signal noc_loop_flit  : std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-  signal noc_loop_last  : std_logic_vector(N-1 downto 0);
-  signal noc_loop_valid : std_logic_vector(N-1 downto 0);
-  signal noc_loop_ready : std_logic_vector(N-1 downto 0);
+  -- Loop transmitted flits back to the receive channel.
+  signal noc_loop_flit  : std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+  signal noc_loop_last  : std_logic_vector(N - 1 downto 0);
+  signal noc_loop_valid : std_logic_vector(N - 1 downto 0);
+  signal noc_loop_ready : std_logic_vector(N - 1 downto 0);
+
 begin
-  dut : peripheral_mpi_wb
+
+  -- Apply the shared Wishbone stimulus to the target.
+  u_dut : peripheral_mpi_wb
     generic map (
       NOC_FLIT_WIDTH => NOC_FLIT_WIDTH,
       SIZE           => SIZE,
@@ -146,14 +162,15 @@ begin
       noc_in_last   => noc_loop_last,
       noc_in_valid  => noc_loop_valid,
       noc_in_ready  => noc_loop_ready,
-      wb_adr_i => wb_adr_i,
-      wb_we_i  => wb_we_i,
-      wb_cyc_i => wb_cyc_i,
-      wb_stb_i => wb_stb_i,
-      wb_dat_i => wb_dat_i,
-      wb_dat_o => wb_dat_o,
-      wb_ack_o => wb_ack_o,
-      wb_err_o => wb_err_o,
+      wb_adr_i      => wb_adr_i,
+      wb_we_i       => wb_we_i,
+      wb_cyc_i      => wb_cyc_i,
+      wb_stb_i      => wb_stb_i,
+      wb_dat_i      => wb_dat_i,
+      wb_dat_o      => wb_dat_o,
+      wb_ack_o      => wb_ack_o,
+      wb_err_o      => wb_err_o,
       irq           => irq
     );
+
 end architecture rtl;

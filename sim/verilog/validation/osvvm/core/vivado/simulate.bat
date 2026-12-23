@@ -62,11 +62,11 @@ powershell -NoProfile -Command ^
   "} finally { if ($temporaryDir) { Remove-Item -LiteralPath $temporaryDir -Recurse -Force } }"
 if errorlevel 1 exit /b %errorlevel%
 
-xelab peripheral_noc_traffic_testbench -prj system.prj -L osvvm -timescale 1ns/1ps
+xelab peripheral_mpi_core_tb -prj system.prj -L osvvm -timescale 1ns/1ps
 if errorlevel 1 exit /b %errorlevel%
-xsim -R peripheral_noc_traffic_testbench
+xsim -R peripheral_mpi_core_tb
 if errorlevel 1 exit /b %errorlevel%
-set "pass_message=NoC suite PASS"
+set "pass_message=MPI suite PASS"
 for %%I in ("..") do for %%D in ("%%~fI") do if /i "%%~nxD"=="topology" set "pass_message=NoC core PASS"
 findstr /C:"%pass_message%" xsim.log >nul || exit /b 1
 pause

@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Import APB definitions before including dependent test components.
 import peripheral_apb4_pkg::*;
 
 `include "peripheral_interface.sv"

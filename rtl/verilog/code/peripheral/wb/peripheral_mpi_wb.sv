@@ -39,24 +39,30 @@
 //   Stefan Wallentowitz <stefan.wallentowitz@tum.de>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the Wishbone bus to the MPI network interface.
 module peripheral_mpi_wb #(
+  // Flit width in bits, FIFO depth and endpoint configuration.
   parameter NOC_FLIT_WIDTH = 32,
   parameter SIZE           = 16,
   parameter N              = 1
 ) (
+  // Wishbone clock and bus interface signals.
   input clk,
   input rst,
 
+  // Transmit flits and end markers on valid and ready together.
   output [N*NOC_FLIT_WIDTH-1:0] noc_out_flit,
   output [N               -1:0] noc_out_last,
   output [N               -1:0] noc_out_valid,
   input  [N               -1:0] noc_out_ready,
 
+  // Accept an incoming flit only when both sides complete the handshake.
   input  [N*NOC_FLIT_WIDTH-1:0] noc_in_flit,
   input  [N               -1:0] noc_in_last,
   input  [N               -1:0] noc_in_valid,
   output [N               -1:0] noc_in_ready,
 
+  // Wishbone address, data and transfer controls.
   input  [31:0] wb_adr_i,
   input         wb_we_i,
   input         wb_cyc_i,
@@ -66,6 +72,7 @@ module peripheral_mpi_wb #(
   output        wb_ack_o,
   output        wb_err_o,
 
+  // Interrupt request for software service.
   output irq
 );
 
@@ -94,11 +101,12 @@ module peripheral_mpi_wb #(
   assign wb_ack_o    = bus_ack;
   assign wb_err_o    = bus_err;
 
+  // Connect decoded bus accesses to the endpoint bank.
   peripheral_mpi_buffer #(
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
     .SIZE          (SIZE),
     .N             (N)
-  ) mpi_buffer (
+  ) u_mpi_buffer (
     .clk(clk),
     .rst(rst),
 

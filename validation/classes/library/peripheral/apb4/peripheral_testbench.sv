@@ -42,33 +42,42 @@
 
 import peripheral_apb4_pkg::*;
 
-module peripheral_testbench;
+// Connect the APB design to the class-based test environment.
+module peripheral_tb;
+  // Clock shared by the interface and design under test.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_design_if u_vif (.clk(clk));
 
-  peripheral_design dut (
-    .clk           (vif.clk),
-    .rst           (vif.rst),
-    .apb4_psel_i   (vif.apb4_psel_i),
-    .apb4_penable_i(vif.apb4_penable_i),
-    .apb4_paddr_i  (vif.apb4_paddr_i),
-    .apb4_pwrite_i (vif.apb4_pwrite_i),
-    .apb4_pwdata_i (vif.apb4_pwdata_i),
-    .apb4_pstrb_i  (vif.apb4_pstrb_i),
-    .apb4_pprot_i  (vif.apb4_pprot_i),
-    .apb4_prdata_o (vif.apb4_prdata_o),
-    .apb4_pready_o (vif.apb4_pready_o),
-    .apb4_pslverr_o(vif.apb4_pslverr_o),
-    .irq           (vif.irq)
+  // Connect the design to the signals driven and sampled by the test.
+  peripheral_design u_dut (
+    .clk           (u_vif.clk),
+    .rst           (u_vif.rst),
+    .apb4_psel_i   (u_vif.apb4_psel_i),
+    .apb4_penable_i(u_vif.apb4_penable_i),
+    .apb4_paddr_i  (u_vif.apb4_paddr_i),
+    .apb4_pwrite_i (u_vif.apb4_pwrite_i),
+    .apb4_pwdata_i (u_vif.apb4_pwdata_i),
+    .apb4_pstrb_i  (u_vif.apb4_pstrb_i),
+    .apb4_pprot_i  (u_vif.apb4_pprot_i),
+    .apb4_prdata_o (u_vif.apb4_prdata_o),
+    .apb4_pready_o (u_vif.apb4_pready_o),
+    .apb4_pslverr_o(u_vif.apb4_pslverr_o),
+    .irq           (u_vif.irq)
   );
 
-  peripheral_test t1 (vif);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_test u_test (.vif(u_vif));
 
-  initial begin
+  // Trace the testbench hierarchy from the start of simulation.
+  initial begin : p_trace
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

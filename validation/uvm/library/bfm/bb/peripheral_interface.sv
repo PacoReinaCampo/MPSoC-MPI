@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the Backbone clock and transfer signals between test components.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic mclk
 );
+  // Backbone request and response signals shared with the DUT.
   logic                     puc_rst;
   logic [BB_ADDR_WIDTH-1:0] per_addr;
   logic [BB_DATA_WIDTH-1:0] per_din;

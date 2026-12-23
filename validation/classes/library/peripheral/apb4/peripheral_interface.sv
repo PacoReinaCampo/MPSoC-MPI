@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the APB clock and transfer signals between test components.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic clk
 );
+  // APB request and response signals shared with the DUT.
   logic        rst;
   logic        apb4_psel_i;
   logic        apb4_penable_i;
@@ -54,6 +57,7 @@ interface peripheral_design_if (
   logic        apb4_pslverr_o;
   logic        irq;
 
+  // Initialize request signals and release reset on a falling clock edge.
   task automatic reset_bus;
     rst            = 1'b1;
     apb4_psel_i    = 1'b0;
@@ -68,13 +72,13 @@ interface peripheral_design_if (
     @(negedge clk);
   endtask
 
-  task automatic bus_xfer(
-    input  logic        we,
-    input  logic [31:0] addr,
-    input  logic [31:0] wdata,
-    output logic [31:0] rdata,
-    output logic        err
-  );
+  // Issue one APB operation and sample the response.
+  task automatic bus_xfer(input logic we,  // Write control for this operation.
+                          input logic [31:0] addr,  // Target bus address.
+                          input logic [31:0] wdata,  // Payload supplied on writes.
+                          output logic [31:0] rdata,  // Captured read response.
+                          output logic err  // Error reported by the target.
+                            );
     @(negedge clk);
     apb4_psel_i    = 1'b1;
     apb4_penable_i = 1'b0;
@@ -86,7 +90,10 @@ interface peripheral_design_if (
     @(negedge clk);
     apb4_penable_i = 1'b1;
     #1;
-    while (!apb4_pready_o) begin @(posedge clk); #1; end
+    while (!apb4_pready_o) begin
+      @(posedge clk);
+      #1;
+    end
     err   = apb4_pslverr_o;
     rdata = apb4_prdata_o;
     @(posedge clk);
@@ -95,7 +102,10 @@ interface peripheral_design_if (
     apb4_penable_i = 1'b0;
   endtask
 
-  task automatic wait_cycles(input int n);
+  // Count rising clock edges between transfers.
+  task automatic wait_cycles(
+  // Number of rising edges to wait.
+                             input int n);
     repeat (n) @(posedge clk);
   endtask
 endinterface

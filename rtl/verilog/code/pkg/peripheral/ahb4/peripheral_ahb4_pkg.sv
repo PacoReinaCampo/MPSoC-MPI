@@ -38,18 +38,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the AHB4 interface widths and protocol definitions.
 package peripheral_ahb4_pkg;
 
+  // AHB4 interface constants and bit widths.
   localparam HADDR_SIZE = 64;
   localparam HDATA_SIZE = 64;
 
   // HTRANS
+  // AHB4 transfer type codes.
   localparam HTRANS_IDLE = 2'b00;
   localparam HTRANS_BUSY = 2'b01;
   localparam HTRANS_NONSEQ = 2'b10;
   localparam HTRANS_SEQ = 2'b11;
 
   // HSIZE
+  // AHB4 transfer size encodings.
   localparam HSIZE_B8 = 3'b000;
   localparam HSIZE_B16 = 3'b001;
   localparam HSIZE_B32 = 3'b010;
@@ -64,6 +68,7 @@ package peripheral_ahb4_pkg;
   localparam HSIZE_DWORD = HSIZE_B64;
 
   // HBURST
+  // AHB4 burst mode codes.
   localparam HBURST_SINGLE = 3'b000;
   localparam HBURST_INCR = 3'b001;
   localparam HBURST_WRAP4 = 3'b010;
@@ -74,6 +79,7 @@ package peripheral_ahb4_pkg;
   localparam HBURST_INCR16 = 3'b111;
 
   // HPROT
+  // AHB4 protection attributes.
   localparam HPROT_OPCODE = 4'b0000;
   localparam HPROT_DATA = 4'b0001;
   localparam HPROT_USER = 4'b0000;
@@ -84,6 +90,7 @@ package peripheral_ahb4_pkg;
   localparam HPROT_CACHEABLE = 4'b1000;
 
   // HRESP
+  // AHB4 response codes.
   localparam HRESP_OKAY = 1'b0;
   localparam HRESP_ERROR = 1'b1;
 

@@ -38,19 +38,26 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect transaction generation and observation to the scoreboard.
 class peripheral_environment;
-  peripheral_agent      agent;
-  peripheral_scoreboard scoreboard;
+  // Stimulus and checking components connected by the environment.
+  peripheral_agent                  agent;
+  peripheral_scoreboard             scoreboard;
   mailbox #(peripheral_transaction) mon2scb;
 
-  function new(virtual peripheral_design_if vif);
+  // Connect the agent and scoreboard using the observation mailbox.
+  function new(
+  // Interface handle supplied by the test.
+               input virtual peripheral_design_if vif);
     mon2scb    = new();
     agent      = new(vif, mon2scb);
     scoreboard = new(mon2scb);
   endfunction
 
+  // Run the agent and checker concurrently and report completion.
   task run();
-    fork
+    // Allow checking to proceed as transactions complete.
+    fork : blk_check_transfers
       agent.run();
       scoreboard.run(agent.generator.count);
     join

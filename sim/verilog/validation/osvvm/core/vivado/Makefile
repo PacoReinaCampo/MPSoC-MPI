@@ -63,10 +63,10 @@ build:
 	fi; \
 	set -- $(foreach pkg,$(OSVVM_PACKAGES),"$$source_dir/$(pkg).vhd"); \
 	xvhdl --2008 --work osvvm "$$@"
-	xelab peripheral_mpi_core_testbench -prj system.prj -L osvvm -timescale 1ns/1ps
+	xelab peripheral_mpi_core_tb -prj system.prj -L osvvm -timescale 1ns/1ps
 
 simulate: build
-	xsim -R peripheral_mpi_core_testbench
+	xsim -R peripheral_mpi_core_tb
 	grep -Fq "$(PASS_MESSAGE)" xsim.log
 
 clean:

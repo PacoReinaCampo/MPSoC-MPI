@@ -42,35 +42,44 @@
 
 import peripheral_ahb4_pkg::*;
 
-module peripheral_testbench;
+// Connect the AHB design to the class-based test environment.
+module peripheral_tb;
+  // Clock shared by the interface and design under test.
   bit hclk;
 
-  always #5 hclk = ~hclk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 hclk = ~hclk;
+  end
 
-  peripheral_design_if vif (hclk);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_design_if u_vif (.hclk(hclk));
 
-  peripheral_design dut (
-    .hclk     (vif.hclk),
-    .hresetn  (vif.hresetn),
-    .hsel     (vif.hsel),
-    .haddr    (vif.haddr),
-    .htrans   (vif.htrans),
-    .hwrite   (vif.hwrite),
-    .hsize    (vif.hsize),
-    .hburst   (vif.hburst),
-    .hprot    (vif.hprot),
-    .hmastlock(vif.hmastlock),
-    .hwdata   (vif.hwdata),
-    .hready   (vif.hready),
-    .hreadyout(vif.hreadyout),
-    .hresp    (vif.hresp),
-    .hrdata   (vif.hrdata)
+  // Connect the design to the signals driven and sampled by the test.
+  peripheral_design u_dut (
+    .hclk     (u_vif.hclk),
+    .hresetn  (u_vif.hresetn),
+    .hsel     (u_vif.hsel),
+    .haddr    (u_vif.haddr),
+    .htrans   (u_vif.htrans),
+    .hwrite   (u_vif.hwrite),
+    .hsize    (u_vif.hsize),
+    .hburst   (u_vif.hburst),
+    .hprot    (u_vif.hprot),
+    .hmastlock(u_vif.hmastlock),
+    .hwdata   (u_vif.hwdata),
+    .hready   (u_vif.hready),
+    .hreadyout(u_vif.hreadyout),
+    .hresp    (u_vif.hresp),
+    .hrdata   (u_vif.hrdata)
   );
 
-  peripheral_test t1 (vif);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_test u_test (.vif(u_vif));
 
-  initial begin
+  // Trace the testbench hierarchy from the start of simulation.
+  initial begin : p_trace
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

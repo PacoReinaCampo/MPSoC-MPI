@@ -40,9 +40,12 @@
 
 import peripheral_apb4_pkg::*;
 
+// Drive APB4 accesses and check the observed responses.
 interface peripheral_design_if (
+  // APB4 clock used by the driver tasks.
   input logic pclk
 );
+  // Reset and APB4 transfer signals driven or sampled by the testbench.
   logic                  presetn;
   logic [PADDR_SIZE-1:0] paddr;
   logic [           2:0] pprot;
@@ -55,6 +58,7 @@ interface peripheral_design_if (
   logic [PDATA_SIZE-1:0] prdata;
   logic                  pslverr;
 
+  // Drive the reset interval with the request lines idle.
   task automatic reset_bus;
     presetn = 1'b0;
     paddr   = '0;
@@ -69,13 +73,13 @@ interface peripheral_design_if (
     @(negedge pclk);
   endtask
 
-  task automatic access_word(
-    input logic [PADDR_SIZE-1:0] address,
-    input logic [PDATA_SIZE-1:0] value,
-    input logic [PSTRB_SIZE-1:0] strobe,
-    input bit                    write_word,
-    input bit                    expect_err
-  );
+  // Issue a word transfer and compare the observed bus response.
+  task automatic access_word(input logic [PADDR_SIZE-1:0] address,  // Byte address of the transfer.
+                             input logic [PDATA_SIZE-1:0] value,  // Bus data word.
+                             input logic [PSTRB_SIZE-1:0] strobe,  // Active byte lanes.
+                             input bit write_word,  // Select write or read.
+                             input bit expect_err  /* Expected error indication. */);
+    // Elapsed wait cycles for the response timeout.
     int cycles;
     bit responded;
 
@@ -103,8 +107,7 @@ interface peripheral_design_if (
           $fatal(1, "APB4 read at %h returned %h, expected %h", address, prdata, value);
       end
     end
-    if (!responded)
-      $fatal(1, "APB4 access at %h timed out", address);
+    if (!responded) $fatal(1, "APB4 access at %h timed out", address);
 
     @(negedge pclk);
     psel    = 1'b0;
@@ -112,8 +115,12 @@ interface peripheral_design_if (
     @(posedge pclk);
   endtask
 
-  task automatic run;
-    reset_bus();
+  // Exercise bus accesses and check each expected response.
+  task automatic run();
+    begin : blk_reset
+      // Establish idle bus levels before checking register accesses.
+      reset_bus();
+    end
     access_word(32'h0000_0004, 32'h1234_5678, 4'b1111, 1'b1, 1'b0);
     access_word(32'h0000_0008, 32'h96a5_5a69, 4'b1111, 1'b1, 1'b0);
     access_word(32'h0000_0004, 32'h1234_5678, 4'b0000, 1'b0, 1'b0);

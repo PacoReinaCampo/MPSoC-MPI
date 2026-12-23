@@ -50,7 +50,7 @@ build:
 	vcom -2008 -f system.vhdl.f
 
 simulate:
-	vsim -c -do run.do work.peripheral_types_testbench
+	vsim -c -do run.do work.peripheral_types_tb
 
 clean:
 	rm -rf work transcript *.vcd vsim.wlf

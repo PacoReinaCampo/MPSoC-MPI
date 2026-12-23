@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the TileLink clock and transfer signals between test components.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic clk
 );
+  // TileLink request and response signals shared with the DUT.
   logic        rst;
   logic [ 2:0] tl_a_opcode_i;
   logic [ 2:0] tl_a_param_i;
@@ -64,9 +67,10 @@ interface peripheral_design_if (
   logic        tl_d_ready_i;
   logic        irq;
 
+  // Initialize request signals and release reset on a falling clock edge.
   task automatic reset_bus;
     rst            = 1'b1;
-    tl_a_opcode_i  = TL_A_GET;
+    tl_a_opcode_i  = OPCODE_TL_A_GET;
     tl_a_param_i   = 3'b000;
     tl_a_size_i    = 2'd2;
     tl_a_source_i  = 8'h00;
@@ -81,15 +85,15 @@ interface peripheral_design_if (
     @(negedge clk);
   endtask
 
-  task automatic bus_xfer(
-    input  logic        we,
-    input  logic [31:0] addr,
-    input  logic [31:0] wdata,
-    output logic [31:0] rdata,
-    output logic        err
-  );
+  // Issue one TileLink operation and sample the response.
+  task automatic bus_xfer(input logic we,  // Write control for this operation.
+                          input logic [31:0] addr,  // Target bus address.
+                          input logic [31:0] wdata,  // Payload supplied on writes.
+                          output logic [31:0] rdata,  // Captured read response.
+                          output logic err  // Error reported by the target.
+                            );
     @(negedge clk);
-    tl_a_opcode_i  = we ? TL_A_PUT_FULL_DATA : TL_A_GET;
+    tl_a_opcode_i  = we ? OPCODE_TL_A_PUT_FULL_DATA : OPCODE_TL_A_GET;
     tl_a_size_i    = 2'd2;
     tl_a_source_i  = 8'h5A;
     tl_a_address_i = addr;
@@ -100,7 +104,7 @@ interface peripheral_design_if (
     tl_d_ready_i   = 1'b1;
     @(posedge clk);
     @(negedge clk);
-    tl_a_valid_i   = 1'b0;
+    tl_a_valid_i = 1'b0;
     while (!tl_d_valid_o) @(posedge clk);
     #1;
     err   = tl_d_denied_o;
@@ -108,7 +112,10 @@ interface peripheral_design_if (
     @(posedge clk);
   endtask
 
-  task automatic wait_cycles(input int n);
+  // Count rising clock edges between transfers.
+  task automatic wait_cycles(
+  // Number of rising edges to wait.
+                             input int n);
     repeat (n) @(posedge clk);
   endtask
 endinterface

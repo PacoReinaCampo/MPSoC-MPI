@@ -40,30 +40,38 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- backbone slave interface for bus functional models.
 
 entity peripheral_bfm_slave_bb is
   generic (
+    -- Address bits used to index the FIFO.
     AW : integer := 14;
     DW : integer := 16;
     WW : integer := 2
-    );
+  );
   port (
     -- Global Signals
-    mclk    : in std_logic;
-    puc_rst : in std_logic;
+    mclk    : in    std_logic;
+    puc_rst : in    std_logic;
 
     -- BackBone Bus Slave Interface
-    per_addr : in std_logic_vector(AW-1 downto 0);
-    per_din  : in std_logic_vector(DW-1 downto 0);
-    per_en   : in std_logic;
-    per_we   : in std_logic_vector(WW-1 downto 0);
+    per_addr : in    std_logic_vector(AW - 1 downto 0);
+    per_din  : in    std_logic_vector(DW - 1 downto 0);
+    per_en   : in    std_logic;
+    per_we   : in    std_logic_vector(WW - 1 downto 0);
 
-    per_dout : out std_logic_vector(DW-1 downto 0)
-    );
-end peripheral_bfm_slave_bb;
+    -- Read data returned on the peripheral bus.
+    per_dout : out   std_logic_vector(DW - 1 downto 0)
+  );
+end entity peripheral_bfm_slave_bb;
+
+-- Interface stub with no bus drivers.
 
 architecture rtl of peripheral_bfm_slave_bb is
+
 begin
-end rtl;
+
+end architecture rtl;

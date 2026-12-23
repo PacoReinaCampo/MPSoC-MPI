@@ -38,27 +38,33 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the Wishbone interface widths and protocol definitions.
 package peripheral_wb_pkg;
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Wishbone interface constants and bit widths.
   localparam WB_ADDR_WIDTH = 32;
   localparam WB_DATA_WIDTH = 32;
-  localparam WB_SEL_WIDTH  = WB_DATA_WIDTH / 8;
+  localparam WB_SEL_WIDTH = WB_DATA_WIDTH / 8;
 
+  // Classic and burst cycle classifications.
   localparam CLASSIC_CYCLE = 1'b0;
   localparam BURST_CYCLE = 1'b1;
 
+  // Write-enable values for read and write cycles.
   localparam READ = 1'b0;
   localparam WRITE = 1'b1;
 
+  // Wishbone cycle type identifiers.
   localparam [2:0] CTI_CLASSIC = 3'b000;
   localparam [2:0] CTI_CONST_BURST = 3'b001;
   localparam [2:0] CTI_INC_BURST = 3'b010;
   localparam [2:0] CTI_END_OF_BURST = 3'b111;
 
+  // Linear and wrapping burst encodings.
   localparam [1:0] BTE_LINEAR = 2'd0;
   localparam [1:0] BTE_WRAP_4 = 2'd1;
   localparam [1:0] BTE_WRAP_8 = 2'd2;
@@ -68,14 +74,18 @@ package peripheral_wb_pkg;
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
+  // Distinguish a classic cycle from a burst using the CTI pins.
   function get_cycle_type;
+    // Cycle type supplied by the bus master.
     input [2:0] cti;
     begin
       get_cycle_type = (cti === CTI_CLASSIC) ? CLASSIC_CYCLE : BURST_CYCLE;
     end
   endfunction
 
+  // Detect a classic transfer or the terminating beat of a burst.
   function wb_is_last;
+    // Cycle type supplied by the bus master.
     input [2:0] cti;
     begin
       case (cti)
@@ -88,16 +98,21 @@ package peripheral_wb_pkg;
     end
   endfunction
 
+  // Apply burst wrapping to a word address and restore byte addressing.
   function [31:0] wb_next_adr;
+    // Current address, transfer type and burst mode.
     input [31:0] adr_i;
     input [2:0] cti_i;
     input [2:0] bte_i;
 
+    // Data width in bits for converting between byte and word addresses.
     input integer dw;
 
-    reg     [31:0] adr;
+    // Word address before restoring the byte offset.
+    reg [31:0] adr;
 
-    integer        shift;
+    // Number of byte-offset bits for the selected data width.
+    integer shift;
 
     begin
       if (dw == 64) begin

@@ -38,12 +38,16 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Reset the AHB bus and start the class-based test.
 module peripheral_test (
+  // Bus interface passed to the environment.
   peripheral_design_if vif
 );
+  // Test environment shared by the stimulus and checking threads.
   peripheral_environment environment;
 
-  initial begin
+  // Create the environment and reset the bus before applying stimulus.
+  initial begin : p_run_test
     environment = new(vif);
     vif.reset_bus();
     environment.run();

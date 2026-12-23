@@ -39,30 +39,37 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use std.env.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use std.env.all;
+
 library osvvm;
-use osvvm.CoveragePkg.all;
-use work.peripheral_tl_pkg.all;
-use work.peripheral_osvvm_design_pkg.all;
-use work.peripheral_osvvm_model_pkg.all;
+  use osvvm.CoveragePkg.all;
+  use work.peripheral_tl_pkg.all;
+  use work.peripheral_osvvm_design_pkg.all;
+  use work.peripheral_osvvm_model_pkg.all;
 
-entity peripheral_osvvm_testbench is
-end entity peripheral_osvvm_testbench;
+-- Exercise the TileLink target and check each transfer.
 
-architecture test of peripheral_osvvm_testbench is
-  signal clk            : std_logic := '0';
-  signal rst            : std_logic := '1';
-  signal tl_a_opcode_i  : std_logic_vector(2 downto 0) := TL_A_GET;
-  signal tl_a_param_i   : std_logic_vector(2 downto 0) := (others => '0');
-  signal tl_a_size_i    : std_logic_vector(1 downto 0) := "10";
-  signal tl_a_source_i  : std_logic_vector(7 downto 0) := x"5A";
+entity peripheral_osvvm_tb is
+end entity peripheral_osvvm_tb;
+
+-- Generate the clock and check transaction responses.
+
+architecture test of peripheral_osvvm_tb is
+
+  -- Clock and reset for synchronous transfers.
+  signal clk            : std_logic                     := '0';
+  signal rst            : std_logic                     := '1';
+  signal tl_a_opcode_i  : std_logic_vector(2 downto 0)  := OPCODE_TL_A_GET;
+  signal tl_a_param_i   : std_logic_vector(2 downto 0)  := (others => '0');
+  signal tl_a_size_i    : std_logic_vector(1 downto 0)  := "10";
+  signal tl_a_source_i  : std_logic_vector(7 downto 0)  := x"5A";
   signal tl_a_address_i : std_logic_vector(31 downto 0) := (others => '0');
-  signal tl_a_mask_i    : std_logic_vector(3 downto 0) := x"F";
+  signal tl_a_mask_i    : std_logic_vector(3 downto 0)  := x"F";
   signal tl_a_data_i    : std_logic_vector(31 downto 0) := (others => '0');
-  signal tl_a_corrupt_i : std_logic := '0';
-  signal tl_a_valid_i   : std_logic := '0';
+  signal tl_a_corrupt_i : std_logic                     := '0';
+  signal tl_a_valid_i   : std_logic                     := '0';
   signal tl_a_ready_o   : std_logic;
   signal tl_d_opcode_o  : std_logic_vector(2 downto 0);
   signal tl_d_param_o   : std_logic_vector(1 downto 0);
@@ -73,15 +80,18 @@ architecture test of peripheral_osvvm_testbench is
   signal tl_d_data_o    : std_logic_vector(31 downto 0);
   signal tl_d_corrupt_o : std_logic;
   signal tl_d_valid_o   : std_logic;
-  signal tl_d_ready_i   : std_logic := '1';
+  signal tl_d_ready_i   : std_logic                     := '1';
   signal irq            : std_logic;
+
 begin
+
   clk <= not clk after 5 ns;
 
-  dut : entity work.peripheral_osvvm_design
+  -- Apply the shared TileLink stimulus to the target.
+  u_dut : entity work.peripheral_osvvm_design
     port map (
-      clk => clk,
-      rst => rst,
+      clk            => clk,
+      rst            => rst,
       tl_a_opcode_i  => tl_a_opcode_i,
       tl_a_param_i   => tl_a_param_i,
       tl_a_size_i    => tl_a_size_i,
@@ -102,16 +112,22 @@ begin
       tl_d_corrupt_o => tl_d_corrupt_o,
       tl_d_valid_o   => tl_d_valid_o,
       tl_d_ready_i   => tl_d_ready_i,
-      irq => irq
+      irq            => irq
     );
 
-  stimulus : process
+  -- Drive bus transactions and check the returned data and status.
+  p_stimulus : process
+
+    -- Coverage bins initialized before the first transaction.
     variable cov   : bus_cov_bins_t := init_bus_cov;
     variable rdata : std_logic_vector(31 downto 0);
     variable err   : std_logic;
 
+    -- Assert reset with the bus idle before releasing the target.
+
     procedure reset_bus is
     begin
+
       rst          <= '1';
       tl_a_valid_i <= '0';
       tl_d_ready_i <= '1';
@@ -119,41 +135,58 @@ begin
       wait until falling_edge(clk);
       rst          <= '0';
       wait until falling_edge(clk);
-    end procedure;
 
-    procedure do_op(
-      constant we       : in std_logic;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
+    end procedure reset_bus;
+
+    -- Execute a bus operation and collect its response.
+
+    procedure do_op (
+      -- Bus transaction parameters.
+      constant WE       : in std_logic;
+      constant ADDR     : in std_logic_vector(31 downto 0);
+      constant WDATA    : in std_logic_vector(31 downto 0);
+      constant EXP_DATA : in std_logic_vector(31 downto 0);
+      constant EXP_ERR  : in std_logic
     ) is
     begin
+
       wait until falling_edge(clk);
-      if we = '1' then
-        tl_a_opcode_i <= TL_A_PUT_FULL_DATA;
+
+      if WE = '1' then
+        tl_a_opcode_i <= OPCODE_TL_A_PUT_FULL_DATA;
       else
-        tl_a_opcode_i <= TL_A_GET;
+        tl_a_opcode_i <= OPCODE_TL_A_GET;
       end if;
-      tl_a_address_i <= addr;
-      tl_a_data_i    <= wdata;
+
+      tl_a_address_i <= ADDR;
+      tl_a_data_i    <= WDATA;
       tl_a_valid_i   <= '1';
       wait until rising_edge(clk);
       wait until falling_edge(clk);
       tl_a_valid_i   <= '0';
+
       while tl_d_valid_o = '0' loop
+
         wait until rising_edge(clk);
         wait for 1 ns;
+
       end loop;
+
       err   := tl_d_denied_o;
       rdata := tl_d_data_o;
       wait until rising_edge(clk);
-      assert err = exp_err report "OSVVM MPI TL err mismatch" severity failure;
-      if we = '0' and exp_err = '0' then
-        assert rdata = exp_data report "OSVVM MPI TL rdata mismatch" severity failure;
+      -- Check the error flag for this transfer.
+      a_err_match : assert err = EXP_ERR report "OSVVM MPI TL err mismatch" severity failure;
+
+      if WE = '0' and EXP_ERR = '0' then
+        -- Check the RDATA for this transfer.
+        a_rdata_match : assert rdata = EXP_DATA report "OSVVM MPI TL rdata mismatch" severity failure;
       end if;
-    end procedure;
+
+    end procedure do_op;
+
   begin
+
     reset_bus;
     do_op('0', x"00000000", x"00000000", x"00000001", '0');
     mark_bus_bin(cov, COV_BIN_READ_N);
@@ -163,18 +196,25 @@ begin
     do_op('1', x"00002000", x"00000002", x"00000000", '0');
     do_op('1', x"00002000", x"CAFE0001", x"00000000", '0');
     do_op('1', x"00002000", x"BEEF0002", x"00000000", '0');
+
     for k in 1 to 6 loop
+
       wait until rising_edge(clk);
+
     end loop;
+
     do_op('0', x"00002000", x"00000000", x"00000002", '0');
     do_op('0', x"00002000", x"00000000", x"CAFE0001", '0');
     do_op('0', x"00002000", x"00000000", x"BEEF0002", '0');
     mark_bus_bin(cov, COV_BIN_LOOPBACK);
     do_op('0', x"00002008", x"00000000", x"00000000", '1');
     mark_bus_bin(cov, COV_BIN_ERROR);
-    assert all_bus_bins_covered(cov) report "OSVVM MPI TL coverage incomplete" severity failure;
+    -- Require every bus scenario to be exercised.
+    a_bus_coverage : assert all_bus_bins_covered(cov) report "OSVVM MPI TL coverage incomplete" severity failure;
     report "Peripheral osvvm TL MPI PASS" severity note;
     finish;
     wait;
-  end process;
+
+  end process p_stimulus;
+
 end architecture test;

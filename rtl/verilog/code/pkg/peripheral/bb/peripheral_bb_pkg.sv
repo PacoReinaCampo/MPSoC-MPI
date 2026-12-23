@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the BackBone interface widths and protocol definitions.
 package peripheral_bb_pkg;
 
   //////////////////////////////////////////////////////////////////////////////
@@ -59,11 +60,12 @@ package peripheral_bb_pkg;
   // BackBone Bus peripheral parameters
   localparam BB_ADDR_WIDTH = 14;
   localparam BB_DATA_WIDTH = 16;
-  localparam BB_WE_WIDTH   = 2;
+  localparam BB_WE_WIDTH = 2;
   localparam [14:0] BB_BASE_ADDR = 15'h0190;
   localparam [13:0] BB_BASE_WORD = BB_BASE_ADDR[14:1];
-  localparam BB_DEC_WD     = 3;
+  localparam BB_DEC_WD = 3;
 
+  // BackBone interface constants and bit widths.
   localparam [1:0] BB_CNTRL1 = 2'd0;
   localparam [1:0] BB_CNTRL2 = 2'd1;
   localparam [1:0] BB_CNTRL3 = 2'd2;
@@ -71,13 +73,13 @@ package peripheral_bb_pkg;
 
   // MPI BackBone 16-bit register offsets (word offsets from BB_BASE_WORD)
   localparam BB_MPI_DEC_WD = 4;
-  localparam [2:0] BB_MPI_INFO   = 3'd0;
+  localparam [2:0] BB_MPI_INFO = 3'd0;
   localparam [2:0] BB_MPI_EP_SEL = 3'd1;
-  localparam [2:0] BB_MPI_CTRL   = 3'd2;
-  localparam [2:0] BB_MPI_STAT   = 3'd3;
-  localparam [2:0] BB_MPI_TX_LO  = 3'd4;
-  localparam [2:0] BB_MPI_TX_HI  = 3'd5;
-  localparam [2:0] BB_MPI_RX_LO  = 3'd6;
-  localparam [2:0] BB_MPI_RX_HI  = 3'd7;
+  localparam [2:0] BB_MPI_CTRL = 3'd2;
+  localparam [2:0] BB_MPI_STAT = 3'd3;
+  localparam [2:0] BB_MPI_TX_LO = 3'd4;
+  localparam [2:0] BB_MPI_TX_HI = 3'd5;
+  localparam [2:0] BB_MPI_RX_LO = 3'd6;
+  localparam [2:0] BB_MPI_RX_HI = 3'd7;
 
 endpackage

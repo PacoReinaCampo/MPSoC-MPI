@@ -39,13 +39,17 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_tl_pkg.all;
 
+-- Share the TileLink reference definitions used by the transaction checks.
 package peripheral_types_model_pkg is
 
+  -- Stimulus and expected response for one transaction.
+
   type bus_tx_t is record
+    -- Transaction fields and expected result.
     we         : std_logic;
     addr       : std_logic_vector(31 downto 0);
     wdata      : std_logic_vector(31 downto 0);
@@ -53,19 +57,12 @@ package peripheral_types_model_pkg is
     exp_err    : std_logic;
     post_delay : natural;
   end record;
+
+  -- Sequence of bus transactions with expected outcomes.
+
   type bus_cases_t is array (natural range <>) of bus_tx_t;
 
-  constant BUS_TEST_VECTOR : bus_cases_t(0 to 9) := (
-    ('0', x"00000000", x"00000000", x"00000001", '0', 0),
-    ('1', x"00002004", x"00000001", x"00000000", '0', 0),
-    ('0', x"00002004", x"00000000", x"00000000", '0', 0),
-    ('1', x"00002000", x"00000002", x"00000000", '0', 0),
-    ('1', x"00002000", x"CAFE0001", x"00000000", '0', 0),
-    ('1', x"00002000", x"BEEF0002", x"00000000", '0', 6),
-    ('0', x"00002000", x"00000000", x"00000002", '0', 0),
-    ('0', x"00002000", x"00000000", x"CAFE0001", '0', 0),
-    ('0', x"00002000", x"00000000", x"BEEF0002", '0', 0),
-    ('0', x"00002008", x"00000000", x"00000000", '1', 0)
-  );
+  -- Ordered bus stimuli with expected results and timing.
+  constant BUS_TEST_VECTOR : bus_cases_t(0 to 9) := (('0', x"00000000", x"00000000", x"00000001", '0', 0), ('1', x"00002004", x"00000001", x"00000000", '0', 0), ('0', x"00002004", x"00000000", x"00000000", '0', 0), ('1', x"00002000", x"00000002", x"00000000", '0', 0), ('1', x"00002000", x"CAFE0001", x"00000000", '0', 0), ('1', x"00002000", x"BEEF0002", x"00000000", '0', 6), ('0', x"00002000", x"00000000", x"00000002", '0', 0), ('0', x"00002000", x"00000000", x"CAFE0001", '0', 0), ('0', x"00002000", x"00000000", x"BEEF0002", '0', 0), ('0', x"00002008", x"00000000", x"00000000", '1', 0));
 
 end package peripheral_types_model_pkg;

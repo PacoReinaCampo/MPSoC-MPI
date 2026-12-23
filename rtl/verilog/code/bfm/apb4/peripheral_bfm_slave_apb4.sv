@@ -38,25 +38,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the APB4 slave pinout without a behavioral implementation.
 module peripheral_bfm_slave_apb4 #(
+  // APB4 bus dimensions and interface configuration.
   parameter PADDR_SIZE = 32,
   parameter PDATA_SIZE = 32
 ) (
   // Global Signals
-  input wire PCLK,
-  input wire PRESETn,
+  input wire pclk,
+  input wire preset_n,
 
   // APB4 Slave Interface
-  input wire                      PSEL,
-  input wire                      PENABLE,
-  input wire [PADDR_SIZE    -1:0] PADDR,
-  input wire                      PWRITE,
-  input wire [PDATA_SIZE    -1:0] PWDATA,
-  input wire [PDATA_SIZE/8  -1:0] PSTRB,
-  input wire [               2:0] PPROT,
+  input wire                      psel,
+  input wire                      penable,
+  input wire [PADDR_SIZE    -1:0] paddr,
+  input wire                      pwrite,
+  input wire [PDATA_SIZE    -1:0] pwdata,
+  input wire [PDATA_SIZE/8  -1:0] pstrb,
+  input wire [               2:0] pprot,
 
-  output reg [PDATA_SIZE    -1:0] PRDATA,
-  output reg                      PREADY,
-  output reg                      PSLVERR
+  // APB4 read data and completion signals.
+  output reg [PDATA_SIZE    -1:0] prdata,
+  output reg                      pready,
+  output reg                      pslverr
 );
 endmodule  // peripheral_bfm_slave_apb4

@@ -1,22 +1,41 @@
 use std.env.all;
 
-entity peripheral_mpi_core_testbench is
-end peripheral_mpi_core_testbench;
+-- Check vector execution across the MPI core configurations.
 
-architecture rtl of peripheral_mpi_core_testbench is
-  signal planned, checked : natural;
-  signal done : boolean;
+entity peripheral_mpi_core_tb is
+end entity peripheral_mpi_core_tb;
+
+-- Coordinate suite execution and completion checks.
+
+architecture rtl of peripheral_mpi_core_tb is
+
+  -- Expected and completed vector counts with end-of-suite indication.
+  signal planned : natural;
+  signal checked : natural;
+  signal done    : boolean;
+
 begin
-  runner : entity work.peripheral_mpi_vector_runner
-    generic map (unit_count => 4)
-    port map (planned, checked, done);
 
-  monitor : process
+  -- Execute the suite and expose completion to the monitor.
+  u_runner : entity work.peripheral_mpi_vector_runner
+    generic map (UNIT_COUNT => 4)
+    port map (
+      planned => planned,
+      checked => checked,
+      done    => done
+    );
+
+  -- Wait for completion and require all planned comparisons to finish.
+  p_monitor : process
   begin
+
     wait until done;
-    assert checked = planned report "Incomplete MPI vector suite" severity failure;
+    -- Require one check per planned vector.
+    a_all_checked : assert checked = planned report "Incomplete MPI vector suite" severity failure;
     report "MPI suite PASS" severity note;
     finish;
     wait;
-  end process;
-end rtl;
+
+  end process p_monitor;
+
+end architecture rtl;

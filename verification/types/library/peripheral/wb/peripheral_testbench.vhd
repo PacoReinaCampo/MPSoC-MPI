@@ -39,35 +39,44 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use std.env.all;
-use work.peripheral_wb_pkg.all;
-use work.peripheral_types_design_pkg.all;
-use work.peripheral_types_model_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use std.env.all;
+  use work.peripheral_wb_pkg.all;
+  use work.peripheral_types_design_pkg.all;
+  use work.peripheral_types_model_pkg.all;
 
-entity peripheral_types_testbench is
-end entity peripheral_types_testbench;
+-- Exercise the Wishbone target and check each transfer.
 
-architecture test of peripheral_types_testbench is
-  signal clk      : std_logic := '0';
-  signal rst      : std_logic := '1';
+entity peripheral_types_tb is
+end entity peripheral_types_tb;
+
+-- Generate the clock and check transaction responses.
+
+architecture test of peripheral_types_tb is
+
+  -- Clock and reset for synchronous transfers.
+  signal clk      : std_logic                     := '0';
+  signal rst      : std_logic                     := '1';
   signal wb_adr_i : std_logic_vector(31 downto 0) := (others => '0');
-  signal wb_we_i  : std_logic := '0';
-  signal wb_cyc_i : std_logic := '0';
-  signal wb_stb_i : std_logic := '0';
+  signal wb_we_i  : std_logic                     := '0';
+  signal wb_cyc_i : std_logic                     := '0';
+  signal wb_stb_i : std_logic                     := '0';
   signal wb_dat_i : std_logic_vector(31 downto 0) := (others => '0');
   signal wb_dat_o : std_logic_vector(31 downto 0);
   signal wb_ack_o : std_logic;
   signal wb_err_o : std_logic;
   signal irq      : std_logic;
+
 begin
+
   clk <= not clk after 5 ns;
 
-  dut : entity work.peripheral_types_design
+  -- Apply the shared Wishbone stimulus to the target.
+  u_dut : entity work.peripheral_types_design
     port map (
-      clk => clk,
-      rst => rst,
+      clk      => clk,
+      rst      => rst,
       wb_adr_i => wb_adr_i,
       wb_we_i  => wb_we_i,
       wb_cyc_i => wb_cyc_i,
@@ -76,16 +85,22 @@ begin
       wb_dat_o => wb_dat_o,
       wb_ack_o => wb_ack_o,
       wb_err_o => wb_err_o,
-      irq => irq
+      irq      => irq
     );
 
-  stimulus : process
+  -- Drive bus transactions and check the returned data and status.
+  p_stimulus : process
+
+    -- Data and status for the current access.
     variable rdata : std_logic_vector(31 downto 0);
     variable err   : std_logic;
     variable tx    : bus_tx_t;
 
+    -- Assert reset with the bus idle before releasing the target.
+
     procedure reset_bus is
     begin
+
       rst      <= '1';
       wb_adr_i <= (others => '0');
       wb_we_i  <= '0';
@@ -96,47 +111,71 @@ begin
       wait until falling_edge(clk);
       rst      <= '0';
       wait until falling_edge(clk);
-    end procedure;
 
-    procedure run_tx(
-      constant we    : in std_logic;
-      constant addr  : in std_logic_vector(31 downto 0);
-      constant wdata : in std_logic_vector(31 downto 0)
+    end procedure reset_bus;
+
+    -- Execute a bus operation and collect its response.
+
+    procedure run_tx (
+      -- Bus transaction parameters.
+      constant WE    : in std_logic;
+      constant ADDR  : in std_logic_vector(31 downto 0);
+      constant WDATA : in std_logic_vector(31 downto 0)
     ) is
     begin
+
       wait until falling_edge(clk);
-      wb_adr_i <= addr;
-      wb_dat_i <= wdata;
-      wb_we_i  <= we;
+      wb_adr_i <= ADDR;
+      wb_dat_i <= WDATA;
+      wb_we_i  <= WE;
       wb_cyc_i <= '1';
       wb_stb_i <= '1';
       wait for 1 ns;
+
       while wb_ack_o = '0' and wb_err_o = '0' loop
+
         wait until rising_edge(clk);
         wait for 1 ns;
+
       end loop;
-      err   := wb_err_o;
-      rdata := wb_dat_o;
+
+      err      := wb_err_o;
+      rdata    := wb_dat_o;
       wait until rising_edge(clk);
       wait until falling_edge(clk);
       wb_cyc_i <= '0';
       wb_stb_i <= '0';
-    end procedure;
+
+    end procedure run_tx;
+
   begin
+
     reset_bus;
+
     for i in BUS_TEST_VECTOR'range loop
+
       tx := BUS_TEST_VECTOR(i);
       run_tx(tx.we, tx.addr, tx.wdata);
-      assert err = tx.exp_err report "Types MPI WB err mismatch" severity failure;
+      -- Check the error flag for this transfer.
+      a_err_match : assert err = tx.exp_err report "Types MPI WB err mismatch" severity failure;
+
       if tx.we = '0' and tx.exp_err = '0' then
-        assert rdata = tx.exp_data report "Types MPI WB rdata mismatch" severity failure;
+        -- Check the RDATA for this transfer.
+        a_rdata_match : assert rdata = tx.exp_data report "Types MPI WB rdata mismatch" severity failure;
       end if;
+
       for k in 1 to tx.post_delay loop
+
         wait until rising_edge(clk);
+
       end loop;
+
     end loop;
+
     report "Peripheral types WB MPI PASS" severity note;
     finish;
     wait;
-  end process;
+
+  end process p_stimulus;
+
 end architecture test;

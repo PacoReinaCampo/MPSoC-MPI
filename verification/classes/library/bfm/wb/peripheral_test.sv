@@ -38,28 +38,33 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Reset the Wishbone bus and start the class-based test.
 module peripheral_test (
+  // Bus interface passed to the environment.
   peripheral_design_if vif
 );
+  // Test environment shared by the stimulus and checking threads.
   peripheral_environment environment;
 
-  initial begin
+  // Create the environment and reset the bus before applying stimulus.
+  initial begin : p_run_test
     environment = new(vif);
     apply_reset();
     environment.agent.generator.count = 8;
     environment.run();
   end
 
+  // Hold reset while driving the bus to its idle state.
   task apply_reset();
     vif.wb_rst_i = 1'b1;
     vif.wb_adr_i = '0;
     vif.wb_dat_i = '0;
     vif.wb_sel_i = '0;
-    vif.wb_we_i  = READ;
+    vif.wb_we_i  = peripheral_wb_pkg::READ;
     vif.wb_cyc_i = 1'b0;
     vif.wb_stb_i = 1'b0;
-    vif.wb_cti_i = CTI_CLASSIC;
-    vif.wb_bte_i = BTE_LINEAR;
+    vif.wb_cti_i = peripheral_wb_pkg::CTI_CLASSIC;
+    vif.wb_bte_i = peripheral_wb_pkg::BTE_LINEAR;
     repeat (3) @(negedge vif.wb_clk_i);
     vif.wb_rst_i = 1'b0;
     @(negedge vif.wb_clk_i);

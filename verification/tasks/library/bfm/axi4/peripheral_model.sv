@@ -40,9 +40,12 @@
 
 import peripheral_axi4_pkg::*;
 
+// Drive AXI4 accesses and check the observed responses.
 interface peripheral_design_if (
+  // AXI4 clock used by the driver tasks.
   input logic aclk
 );
+  // Reset and AXI4 transfer signals driven or sampled by the testbench.
   logic        aresetn;
   logic [ 3:0] awid;
   logic [31:0] awaddr;
@@ -57,17 +60,20 @@ interface peripheral_design_if (
   logic        awvalid;
   logic        awready;
 
+  // AXI4 write data and byte strobes.
   logic [31:0] wdata;
   logic [ 3:0] wstrb;
   logic        wlast;
   logic        wvalid;
   logic        wready;
 
-  logic [ 3:0] bid;
-  logic [ 1:0] bresp;
-  logic        bvalid;
-  logic        bready;
+  // AXI4 write response channel.
+  logic [3:0] bid;
+  logic [1:0] bresp;
+  logic       bvalid;
+  logic       bready;
 
+  // AXI4 read address channel.
   logic [ 3:0] arid;
   logic [31:0] araddr;
   logic [ 7:0] arlen;
@@ -81,6 +87,7 @@ interface peripheral_design_if (
   logic        arvalid;
   logic        arready;
 
+  // AXI4 read data channel.
   logic [ 3:0] rid;
   logic [31:0] rdata;
   logic [ 1:0] rresp;
@@ -88,6 +95,7 @@ interface peripheral_design_if (
   logic        rvalid;
   logic        rready;
 
+  // Drive the reset interval with the request lines idle.
   task automatic reset_bus;
     aresetn  = 1'b0;
     awid     = 4'd0;
@@ -123,13 +131,13 @@ interface peripheral_design_if (
     @(negedge aclk);
   endtask
 
-  task automatic write_word(
-    input logic [ 3:0] id,
-    input logic [31:0] address,
-    input logic [31:0] value,
-    input logic [ 3:0] strobe,
-    input logic [ 1:0] expected_resp
-  );
+  // Drive a write and check the returned completion status.
+  task automatic write_word(input logic [3:0] id,  // Bus transaction identifier.
+                            input logic [31:0] address,  // Byte address of the transfer.
+                            input logic [31:0] value,  // Bus data word.
+                            input logic [3:0] strobe,  // Active byte lanes.
+                            input logic [1:0] expected_resp  /* Expected protocol response. */);
+    // Elapsed wait cycles for the response timeout.
     int cycles;
     bit done;
 
@@ -141,7 +149,7 @@ interface peripheral_design_if (
     awsize  = AXI_BURST_SIZE_WORD;
     awburst = AXI_BURST_TYPE_INCR;
     awvalid = 1'b1;
-    done = 1'b0;
+    done    = 1'b0;
     for (cycles = 0; cycles < 16 && !done; cycles = cycles + 1) begin
       @(posedge aclk);
       if (awready === 1'b1) done = 1'b1;
@@ -155,7 +163,7 @@ interface peripheral_design_if (
     wstrb   = strobe;
     wlast   = 1'b1;
     wvalid  = 1'b1;
-    done = 1'b0;
+    done    = 1'b0;
     for (cycles = 0; cycles < 16 && !done; cycles = cycles + 1) begin
       @(posedge aclk);
       if (wready === 1'b1) done = 1'b1;
@@ -167,7 +175,7 @@ interface peripheral_design_if (
     wvalid = 1'b0;
     wlast  = 1'b0;
     bready = 1'b1;
-    done = 1'b0;
+    done   = 1'b0;
     for (cycles = 0; cycles < 16 && !done; cycles = cycles + 1) begin
       @(posedge aclk);
       if (bvalid === 1'b1) begin
@@ -181,12 +189,12 @@ interface peripheral_design_if (
     bready = 1'b0;
   endtask
 
-  task automatic read_word(
-    input logic [ 3:0] id,
-    input logic [31:0] address,
-    input logic [31:0] expected,
-    input logic [ 1:0] expected_resp
-  );
+  // Read one word and validate the returned payload and status.
+  task automatic read_word(input logic [3:0] id,  // Bus transaction identifier.
+                           input logic [31:0] address,  // Byte address of the transfer.
+                           input logic [31:0] expected,  // Expected read data.
+                           input logic [1:0] expected_resp  /* Expected protocol response. */);
+    // Elapsed wait cycles for the response timeout.
     int cycles;
     bit done;
 
@@ -198,7 +206,7 @@ interface peripheral_design_if (
     arsize  = AXI_BURST_SIZE_WORD;
     arburst = AXI_BURST_TYPE_INCR;
     arvalid = 1'b1;
-    done = 1'b0;
+    done    = 1'b0;
     for (cycles = 0; cycles < 16 && !done; cycles = cycles + 1) begin
       @(posedge aclk);
       if (arready === 1'b1) done = 1'b1;
@@ -209,15 +217,23 @@ interface peripheral_design_if (
     @(negedge aclk);
     arvalid = 1'b0;
     rready  = 1'b1;
-    done = 1'b0;
+    done    = 1'b0;
     for (cycles = 0; cycles < 16 && !done; cycles = cycles + 1) begin
       @(posedge aclk);
       if (rvalid === 1'b1) begin
         done = 1'b1;
         if (rid !== id || rlast !== 1'b1 || rresp !== expected_resp ||
             (expected_resp == AXI_RESPONSE_OKAY && rdata !== expected))
-          $fatal(1, "AXI4 R mismatch at %h: rid=%h rdata=%h rresp=%b rlast=%b expected=%h",
-                 address, rid, rdata, rresp, rlast, expected);
+          $fatal(
+            1,
+            "AXI4 R mismatch at %h: rid=%h rdata=%h rresp=%b rlast=%b expected=%h",
+            address,
+            rid,
+            rdata,
+            rresp,
+            rlast,
+            expected
+          );
       end
     end
     if (!done) $fatal(1, "AXI4 R handshake timeout at %h", address);
@@ -225,15 +241,23 @@ interface peripheral_design_if (
     rready = 1'b0;
   endtask
 
+  // Exercise two successive beats on the write and read channels.
   task automatic test_burst_2beats;
-    int beat, cycles;
+    // Burst beat index and response timeout counter.
+    int beat;
+    int cycles;
     bit done;
 
     // 2-beat INCR write at 0x10 and 0x14
     @(negedge aclk);
-    awid = 4'd3; awaddr = 32'h0000_0010; awlen = 8'd1; awburst = AXI_BURST_TYPE_INCR; awvalid = 1'b1;
+    awid    = 4'd3;
+    awaddr  = 32'h0000_0010;
+    awlen   = 8'd1;
+    awburst = AXI_BURST_TYPE_INCR;
+    awvalid = 1'b1;
     @(posedge aclk);
-    @(negedge aclk); awvalid = 1'b0;
+    @(negedge aclk);
+    awvalid = 1'b0;
 
     for (beat = 0; beat < 2; beat = beat + 1) begin
       wdata  = (beat == 0) ? 32'hdead_0001 : 32'hcafe_0002;
@@ -243,47 +267,59 @@ interface peripheral_design_if (
       @(posedge aclk);
       @(negedge aclk);
     end
-    wvalid = 1'b0; wlast = 1'b0; bready = 1'b1;
+    wvalid = 1'b0;
+    wlast  = 1'b0;
+    bready = 1'b1;
     @(posedge aclk);
-    if (bvalid !== 1'b1 || bid !== 4'd3 || bresp !== AXI_RESPONSE_OKAY)
-      $fatal(1, "AXI4 burst B response failed");
-    @(negedge aclk); bready = 1'b0;
+    if (bvalid !== 1'b1 || bid !== 4'd3 || bresp !== AXI_RESPONSE_OKAY) $fatal(1, "AXI4 burst B response failed");
+    @(negedge aclk);
+    bready = 1'b0;
 
     // 2-beat INCR read back
-    arid = 4'd5; araddr = 32'h0000_0010; arlen = 8'd1; arburst = AXI_BURST_TYPE_INCR; arvalid = 1'b1;
+    arid    = 4'd5;
+    araddr  = 32'h0000_0010;
+    arlen   = 8'd1;
+    arburst = AXI_BURST_TYPE_INCR;
+    arvalid = 1'b1;
     @(posedge aclk);
-    @(negedge aclk); arvalid = 1'b0; rready = 1'b1;
+    @(negedge aclk);
+    arvalid = 1'b0;
+    rready  = 1'b1;
     for (beat = 0; beat < 2; beat = beat + 1) begin
       done = 1'b0;
       for (cycles = 0; cycles < 16 && !done; cycles = cycles + 1) begin
         @(posedge aclk);
         if (rvalid === 1'b1) begin
           done = 1'b1;
-          if (rid !== 4'd5 || rlast !== (beat == 1) ||
-              rdata !== ((beat == 0) ? 32'hdead_0001 : 32'hcafe_0002))
+          if (rid !== 4'd5 || rlast !== (beat == 1) || rdata !== ((beat == 0) ? 32'hdead_0001 : 32'hcafe_0002))
             $fatal(1, "AXI4 burst read beat %0d failed: rdata=%h rlast=%b", beat, rdata, rlast);
         end
       end
       if (!done) $fatal(1, "AXI4 burst read timeout");
     end
-    @(negedge aclk); rready = 1'b0;
+    @(negedge aclk);
+    rready = 1'b0;
   endtask
 
-  task automatic run;
-    reset_bus();
+  // Exercise bus accesses and check each expected response.
+  task automatic run();
+    begin : blk_reset
+      // Establish idle bus levels before checking register accesses.
+      reset_bus();
+    end
     write_word(4'd1, 32'h0000_0004, 32'h1234_5678, 4'b1111, AXI_RESPONSE_OKAY);
     write_word(4'd2, 32'h0000_0008, 32'h96a5_5a69, 4'b1111, AXI_RESPONSE_OKAY);
-    read_word (4'd1, 32'h0000_0004, 32'h1234_5678, AXI_RESPONSE_OKAY);
-    read_word (4'd2, 32'h0000_0008, 32'h96a5_5a69, AXI_RESPONSE_OKAY);
+    read_word(4'd1, 32'h0000_0004, 32'h1234_5678, AXI_RESPONSE_OKAY);
+    read_word(4'd2, 32'h0000_0008, 32'h96a5_5a69, AXI_RESPONSE_OKAY);
     // Partial strobe writes (verifies lower/upper halfword lanes)
     write_word(4'd4, 32'h0000_0004, 32'h0000_abcd, 4'b0011, AXI_RESPONSE_OKAY);
-    read_word (4'd4, 32'h0000_0004, 32'h1234_abcd, AXI_RESPONSE_OKAY);
+    read_word(4'd4, 32'h0000_0004, 32'h1234_abcd, AXI_RESPONSE_OKAY);
     write_word(4'd4, 32'h0000_0008, 32'hbeef_0000, 4'b1100, AXI_RESPONSE_OKAY);
-    read_word (4'd4, 32'h0000_0008, 32'hbeef_5a69, AXI_RESPONSE_OKAY);
+    read_word(4'd4, 32'h0000_0008, 32'hbeef_5a69, AXI_RESPONSE_OKAY);
     // Multi-beat INCR burst
     test_burst_2beats();
     // Out-of-range DECERR check
     write_word(4'd7, 32'h0000_0400, 32'h5555_5555, 4'b1111, AXI_RESPONSE_DECODE_ERROR);
-    read_word (4'd7, 32'h0000_0400, 32'h0000_0000, AXI_RESPONSE_DECODE_ERROR);
+    read_word(4'd7, 32'h0000_0400, 32'h0000_0000, AXI_RESPONSE_DECODE_ERROR);
   endtask
 endinterface

@@ -38,25 +38,36 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Group the driver and monitor with the stimulus source.
 class peripheral_uvm_agent extends uvm_agent;
   `uvm_component_utils(peripheral_uvm_agent)
 
+  // Sequence arbitration and bus access components.
   peripheral_uvm_sequencer sequencer;
   peripheral_uvm_driver    driver;
   peripheral_uvm_monitor   monitor;
 
-  function new(string name = "peripheral_uvm_agent", uvm_component parent = null);
+  // Bind the component to its parent in the UVM hierarchy.
+  function new(input string name = "peripheral_uvm_agent",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null  // Owning UVM component.
+                 );
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Resolve component dependencies during UVM construction.
+  function void build_phase(
+  // Build phase for creating components and retrieving configuration.
+                            input uvm_phase phase);
     super.build_phase(phase);
     sequencer = peripheral_uvm_sequencer::type_id::create("sequencer", this);
     driver    = peripheral_uvm_driver::type_id::create("driver", this);
     monitor   = peripheral_uvm_monitor::type_id::create("monitor", this);
   endfunction
 
-  function void connect_phase(uvm_phase phase);
+  // Bind transaction ports to their consumers.
+  function void connect_phase(
+  // Connection phase for the analysis and sequence ports.
+                              input uvm_phase phase);
     super.connect_phase(phase);
     driver.seq_item_port.connect(sequencer.seq_item_export);
     driver.ap.connect(monitor.in_imp);

@@ -39,125 +39,141 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
 
+-- Declare the AHB4 target interface for the testbench.
 package peripheral_types_design_pkg is
 
   component peripheral_types_design is
     generic (
+      -- Configure the network payload and endpoint buffering.
       NOC_FLIT_WIDTH : integer := 32;
       SIZE           : integer := 16;
       N              : integer := 1
     );
     port (
-      clk              : in  std_logic;
-      rst              : in  std_logic;
-      ahb4_hsel_i      : in  std_logic;
-      ahb4_haddr_i     : in  std_logic_vector(31 downto 0);
-      ahb4_hwdata_i    : in  std_logic_vector(31 downto 0);
-      ahb4_hwrite_i    : in  std_logic;
-      ahb4_hsize_i     : in  std_logic_vector(2 downto 0);
-      ahb4_hburst_i    : in  std_logic_vector(2 downto 0);
-      ahb4_hprot_i     : in  std_logic_vector(3 downto 0);
-      ahb4_htrans_i    : in  std_logic_vector(1 downto 0);
-      ahb4_hmastlock_i : in  std_logic;
-      ahb4_hrdata_o    : out std_logic_vector(31 downto 0);
-      ahb4_hready_o    : out std_logic;
-      ahb4_hresp_o     : out std_logic;
-      irq              : out std_logic
+      -- Clock and reset for synchronous transfers.
+      clk              : in    std_logic;
+      rst              : in    std_logic;
+      ahb4_hsel_i      : in    std_logic;
+      ahb4_haddr_i     : in    std_logic_vector(31 downto 0);
+      ahb4_hwdata_i    : in    std_logic_vector(31 downto 0);
+      ahb4_hwrite_i    : in    std_logic;
+      ahb4_hsize_i     : in    std_logic_vector(2 downto 0);
+      ahb4_hburst_i    : in    std_logic_vector(2 downto 0);
+      ahb4_hprot_i     : in    std_logic_vector(3 downto 0);
+      ahb4_htrans_i    : in    std_logic_vector(1 downto 0);
+      ahb4_hmastlock_i : in    std_logic;
+      ahb4_hrdata_o    : out   std_logic_vector(31 downto 0);
+      ahb4_hready_o    : out   std_logic;
+      ahb4_hresp_o     : out   std_logic;
+      irq              : out   std_logic
     );
   end component peripheral_types_design;
 
 end package peripheral_types_design_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_ahb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_ahb4_pkg.all;
+
+-- Expose the AHB4 interface of the target under test.
 
 entity peripheral_types_design is
   generic (
+    -- Configure the network payload and endpoint buffering.
     NOC_FLIT_WIDTH : integer := 32;
     SIZE           : integer := 16;
     N              : integer := 1
   );
   port (
-      clk              : in  std_logic;
-      rst              : in  std_logic;
-      ahb4_hsel_i      : in  std_logic;
-      ahb4_haddr_i     : in  std_logic_vector(31 downto 0);
-      ahb4_hwdata_i    : in  std_logic_vector(31 downto 0);
-      ahb4_hwrite_i    : in  std_logic;
-      ahb4_hsize_i     : in  std_logic_vector(2 downto 0);
-      ahb4_hburst_i    : in  std_logic_vector(2 downto 0);
-      ahb4_hprot_i     : in  std_logic_vector(3 downto 0);
-      ahb4_htrans_i    : in  std_logic_vector(1 downto 0);
-      ahb4_hmastlock_i : in  std_logic;
-      ahb4_hrdata_o    : out std_logic_vector(31 downto 0);
-      ahb4_hready_o    : out std_logic;
-      ahb4_hresp_o     : out std_logic;
-      irq              : out std_logic
+    -- Clock and reset for synchronous transfers.
+    clk              : in    std_logic;
+    rst              : in    std_logic;
+    ahb4_hsel_i      : in    std_logic;
+    ahb4_haddr_i     : in    std_logic_vector(31 downto 0);
+    ahb4_hwdata_i    : in    std_logic_vector(31 downto 0);
+    ahb4_hwrite_i    : in    std_logic;
+    ahb4_hsize_i     : in    std_logic_vector(2 downto 0);
+    ahb4_hburst_i    : in    std_logic_vector(2 downto 0);
+    ahb4_hprot_i     : in    std_logic_vector(3 downto 0);
+    ahb4_htrans_i    : in    std_logic_vector(1 downto 0);
+    ahb4_hmastlock_i : in    std_logic;
+    ahb4_hrdata_o    : out   std_logic_vector(31 downto 0);
+    ahb4_hready_o    : out   std_logic;
+    ahb4_hresp_o     : out   std_logic;
+    irq              : out   std_logic
   );
 end entity peripheral_types_design;
 
+-- Loop transmitted flits back into the receive interface.
+
 architecture rtl of peripheral_types_design is
+
   component peripheral_mpi_ahb4 is
     generic (
+      -- Configure the network payload and endpoint buffering.
       NOC_FLIT_WIDTH : integer := 32;
       SIZE           : integer := 16;
       N              : integer := 1
     );
     port (
-      clk           : in  std_logic;
-      rst           : in  std_logic;
-      noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_out_last  : out std_logic_vector(N-1 downto 0);
-      noc_out_valid : out std_logic_vector(N-1 downto 0);
-      noc_out_ready : in  std_logic_vector(N-1 downto 0);
-      noc_in_flit   : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_in_last   : in  std_logic_vector(N-1 downto 0);
-      noc_in_valid  : in  std_logic_vector(N-1 downto 0);
-      noc_in_ready  : out std_logic_vector(N-1 downto 0);
-      ahb4_hsel_i      : in  std_logic;
-      ahb4_haddr_i     : in  std_logic_vector(31 downto 0);
-      ahb4_hwdata_i    : in  std_logic_vector(31 downto 0);
-      ahb4_hwrite_i    : in  std_logic;
-      ahb4_hsize_i     : in  std_logic_vector(2 downto 0);
-      ahb4_hburst_i    : in  std_logic_vector(2 downto 0);
-      ahb4_hprot_i     : in  std_logic_vector(3 downto 0);
-      ahb4_htrans_i    : in  std_logic_vector(1 downto 0);
-      ahb4_hmastlock_i : in  std_logic;
-      ahb4_hrdata_o    : out std_logic_vector(31 downto 0);
-      ahb4_hready_o    : out std_logic;
-      ahb4_hresp_o     : out std_logic;
-      irq              : out std_logic
+      -- Clock and reset for synchronous transfers.
+      clk              : in    std_logic;
+      rst              : in    std_logic;
+      noc_out_flit     : out   std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_out_last     : out   std_logic_vector(N - 1 downto 0);
+      noc_out_valid    : out   std_logic_vector(N - 1 downto 0);
+      noc_out_ready    : in    std_logic_vector(N - 1 downto 0);
+      noc_in_flit      : in    std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_in_last      : in    std_logic_vector(N - 1 downto 0);
+      noc_in_valid     : in    std_logic_vector(N - 1 downto 0);
+      noc_in_ready     : out   std_logic_vector(N - 1 downto 0);
+      ahb4_hsel_i      : in    std_logic;
+      ahb4_haddr_i     : in    std_logic_vector(31 downto 0);
+      ahb4_hwdata_i    : in    std_logic_vector(31 downto 0);
+      ahb4_hwrite_i    : in    std_logic;
+      ahb4_hsize_i     : in    std_logic_vector(2 downto 0);
+      ahb4_hburst_i    : in    std_logic_vector(2 downto 0);
+      ahb4_hprot_i     : in    std_logic_vector(3 downto 0);
+      ahb4_htrans_i    : in    std_logic_vector(1 downto 0);
+      ahb4_hmastlock_i : in    std_logic;
+      ahb4_hrdata_o    : out   std_logic_vector(31 downto 0);
+      ahb4_hready_o    : out   std_logic;
+      ahb4_hresp_o     : out   std_logic;
+      irq              : out   std_logic
     );
   end component peripheral_mpi_ahb4;
 
-  signal noc_loop_flit  : std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-  signal noc_loop_last  : std_logic_vector(N-1 downto 0);
-  signal noc_loop_valid : std_logic_vector(N-1 downto 0);
-  signal noc_loop_ready : std_logic_vector(N-1 downto 0);
+  -- Loop transmitted flits back to the receive channel.
+  signal noc_loop_flit  : std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+  signal noc_loop_last  : std_logic_vector(N - 1 downto 0);
+  signal noc_loop_valid : std_logic_vector(N - 1 downto 0);
+  signal noc_loop_ready : std_logic_vector(N - 1 downto 0);
+
 begin
-  dut : peripheral_mpi_ahb4
+
+  -- Apply the shared AHB4 stimulus to the target.
+  u_dut : peripheral_mpi_ahb4
     generic map (
       NOC_FLIT_WIDTH => NOC_FLIT_WIDTH,
       SIZE           => SIZE,
       N              => N
     )
     port map (
-      clk           => clk,
-      rst           => rst,
-      noc_out_flit  => noc_loop_flit,
-      noc_out_last  => noc_loop_last,
-      noc_out_valid => noc_loop_valid,
-      noc_out_ready => noc_loop_ready,
-      noc_in_flit   => noc_loop_flit,
-      noc_in_last   => noc_loop_last,
-      noc_in_valid  => noc_loop_valid,
-      noc_in_ready  => noc_loop_ready,
+      clk              => clk,
+      rst              => rst,
+      noc_out_flit     => noc_loop_flit,
+      noc_out_last     => noc_loop_last,
+      noc_out_valid    => noc_loop_valid,
+      noc_out_ready    => noc_loop_ready,
+      noc_in_flit      => noc_loop_flit,
+      noc_in_last      => noc_loop_last,
+      noc_in_valid     => noc_loop_valid,
+      noc_in_ready     => noc_loop_ready,
       ahb4_hsel_i      => ahb4_hsel_i,
       ahb4_haddr_i     => ahb4_haddr_i,
       ahb4_hwdata_i    => ahb4_hwdata_i,
@@ -170,6 +186,7 @@ begin
       ahb4_hrdata_o    => ahb4_hrdata_o,
       ahb4_hready_o    => ahb4_hready_o,
       ahb4_hresp_o     => ahb4_hresp_o,
-      irq           => irq
+      irq              => irq
     );
+
 end architecture rtl;

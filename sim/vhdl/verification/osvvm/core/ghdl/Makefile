@@ -48,8 +48,8 @@ build:
 	sh system.g
 
 simulate: build
-	ghdl -e --std=08 -Posvvm peripheral_mpi_core_testbench
-	ghdl -r --std=08 -Posvvm peripheral_mpi_core_testbench --ieee-asserts=disable-at-0
+	ghdl -e --std=08 -Posvvm peripheral_mpi_core_tb
+	ghdl -r --std=08 -Posvvm peripheral_mpi_core_tb --ieee-asserts=disable-at-0
 
 clean:
 	rm -rf *.cf *.vcd *.ghw osvvm

@@ -38,16 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive AXI4 transfers from queued requests.
 class peripheral_driver;
+  // Virtual interface used to access the AXI4 signals.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Connect the interface and transaction channels used by this component.
+  function new(input mailbox#(peripheral_transaction) generator_to_driver,  // Requests from the generator.
+               input virtual peripheral_design_if vif  // Shared interface handle.
+                 );
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive queued requests in order, waiting for each transfer to finish.
   task run();
+    // Current transfer and its response.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
@@ -72,13 +79,13 @@ class peripheral_driver;
         while (vif.wready !== 1'b1) @(posedge vif.aclk);
 
         @(negedge vif.aclk);
-        vif.wvalid  = 1'b0;
-        vif.wlast   = 1'b0;
-        vif.bready  = 1'b1;
+        vif.wvalid = 1'b0;
+        vif.wlast  = 1'b0;
+        vif.bready = 1'b1;
         @(posedge vif.aclk);
         while (vif.bvalid !== 1'b1) @(posedge vif.aclk);
         @(negedge vif.aclk);
-        vif.bready  = 1'b0;
+        vif.bready = 1'b0;
       end else begin
         @(negedge vif.aclk);
         vif.arid    = tr.addr[5:2];
@@ -96,7 +103,7 @@ class peripheral_driver;
         @(posedge vif.aclk);
         while (vif.rvalid !== 1'b1) @(posedge vif.aclk);
         @(negedge vif.aclk);
-        vif.rready  = 1'b0;
+        vif.rready = 1'b0;
       end
     end
   endtask

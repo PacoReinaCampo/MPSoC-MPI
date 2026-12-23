@@ -41,40 +41,49 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Implement the backbone interface to the MPI register window.
 
 entity peripheral_mpi_bb is
   generic (
+    -- Start of the memory-mapped window.
     BASE_ADDR      : std_logic_vector(14 downto 0) := "000000110010000";
     NOC_FLIT_WIDTH : integer                       := 32;
     SIZE           : integer                       := 16;
     N              : integer                       := 1
-    );
+  );
   port (
-    mclk    : in std_logic;
-    puc_rst : in std_logic;
+    -- Backbone clock, reset and register interface.
+    mclk    : in    std_logic;
+    puc_rst : in    std_logic;
 
-    noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-    noc_out_last  : out std_logic_vector(N-1 downto 0);
-    noc_out_valid : out std_logic_vector(N-1 downto 0);
-    noc_out_ready : in  std_logic_vector(N-1 downto 0);
+    -- Transmit flits when valid and ready coincide, with last marking the end of a packet.
+    noc_out_flit  : out   std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+    noc_out_last  : out   std_logic_vector(N - 1 downto 0);
+    noc_out_valid : out   std_logic_vector(N - 1 downto 0);
+    noc_out_ready : in    std_logic_vector(N - 1 downto 0);
 
-    noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-    noc_in_last  : in  std_logic_vector(N-1 downto 0);
-    noc_in_valid : in  std_logic_vector(N-1 downto 0);
-    noc_in_ready : out std_logic_vector(N-1 downto 0);
+    -- Receive flits and their last flags subject to backpressure.
+    noc_in_flit  : in    std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+    noc_in_last  : in    std_logic_vector(N - 1 downto 0);
+    noc_in_valid : in    std_logic_vector(N - 1 downto 0);
+    noc_in_ready : out   std_logic_vector(N - 1 downto 0);
 
     -- BackBone Bus Interface
-    per_addr : in  std_logic_vector(13 downto 0);
-    per_din  : in  std_logic_vector(15 downto 0);
-    per_en   : in  std_logic;
-    per_we   : in  std_logic_vector(1 downto 0);
-    per_dout : out std_logic_vector(15 downto 0);
+    per_addr : in    std_logic_vector(13 downto 0);
+    per_din  : in    std_logic_vector(15 downto 0);
+    per_en   : in    std_logic;
+    per_we   : in    std_logic_vector(1 downto 0);
+    per_dout : out   std_logic_vector(15 downto 0);
 
-    irq : out std_logic
-    );
-end peripheral_mpi_bb;
+    -- Interrupt indication from the MPI endpoint logic.
+    irq : out   std_logic
+  );
+end entity peripheral_mpi_bb;
+
+-- Adapt the backbone signals to the MPI register interface.
 
 architecture rtl of peripheral_mpi_bb is
 
@@ -84,36 +93,41 @@ architecture rtl of peripheral_mpi_bb is
 
   component peripheral_mpi_buffer
     generic (
+      -- Configure the network payload and endpoint buffering.
       NOC_FLIT_WIDTH : integer := 32;
       SIZE           : integer := 16;
       N              : integer := 1
-      );
+    );
     port (
-      clk : in std_logic;
-      rst : in std_logic;
+      -- Clock and reset for synchronous transfers.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_out_last  : out std_logic_vector(N-1 downto 0);
-      noc_out_valid : out std_logic_vector(N-1 downto 0);
-      noc_out_ready : in  std_logic_vector(N-1 downto 0);
+      -- Transmit flits when valid and ready coincide, with last marking the end of a packet.
+      noc_out_flit  : out   std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_out_last  : out   std_logic_vector(N - 1 downto 0);
+      noc_out_valid : out   std_logic_vector(N - 1 downto 0);
+      noc_out_ready : in    std_logic_vector(N - 1 downto 0);
 
-      noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_in_last  : in  std_logic_vector(N-1 downto 0);
-      noc_in_valid : in  std_logic_vector(N-1 downto 0);
-      noc_in_ready : out std_logic_vector(N-1 downto 0);
+      -- Receive flits and their last flags subject to backpressure.
+      noc_in_flit  : in    std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_in_last  : in    std_logic_vector(N - 1 downto 0);
+      noc_in_valid : in    std_logic_vector(N - 1 downto 0);
+      noc_in_ready : out   std_logic_vector(N - 1 downto 0);
 
       -- Bus side (generic)
-      bus_addr     : in  std_logic_vector(31 downto 0);
-      bus_we       : in  std_logic;
-      bus_en       : in  std_logic;
-      bus_data_in  : in  std_logic_vector(31 downto 0);
-      bus_data_out : out std_logic_vector(31 downto 0);
-      bus_ack      : out std_logic;
-      bus_err      : out std_logic;
+      bus_addr     : in    std_logic_vector(31 downto 0);
+      bus_we       : in    std_logic;
+      bus_en       : in    std_logic;
+      bus_data_in  : in    std_logic_vector(31 downto 0);
+      bus_data_out : out   std_logic_vector(31 downto 0);
+      bus_ack      : out   std_logic;
+      bus_err      : out   std_logic;
 
-      irq : out std_logic
-      );
-  end component;
+      -- Interrupt indication from the MPI endpoint logic.
+      irq : out   std_logic
+    );
+  end component peripheral_mpi_buffer;
 
   ------------------------------------------------------------------------------
   -- Constants
@@ -154,23 +168,27 @@ architecture rtl of peripheral_mpi_bb is
   signal tx_hi_reg  : std_logic_vector(15 downto 0) := (others => '0');
   signal rx_hi_reg  : std_logic_vector(15 downto 0) := (others => '0');
 
+  -- Pending updates to the bus adapter registers.
   signal ctrl_next  : std_logic_vector(15 downto 0);
   signal tx_hi_next : std_logic_vector(15 downto 0);
   signal ep_mod_id  : std_logic_vector(6 downto 0);
 
   -- Bus side (generic 32-bit MPI buffer interface)
-  signal bus_addr     : std_logic_vector(31 downto 0);
-  signal bus_data_in  : std_logic_vector(31 downto 0);
-  signal bus_en       : std_logic;
-  signal bus_we       : std_logic;
+  signal bus_addr    : std_logic_vector(31 downto 0);
+  signal bus_data_in : std_logic_vector(31 downto 0);
+  signal bus_en      : std_logic;
+  signal bus_we      : std_logic;
 
+  -- Readback path from the MPI buffer.
   signal bus_data_out : std_logic_vector(31 downto 0);
   signal bus_ack      : std_logic;
   signal bus_err      : std_logic;
 
+  -- Internal bus controls for halfword access to MPI registers.
   signal mpi_bus_lo : std_logic_vector(15 downto 0);
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
@@ -178,31 +196,36 @@ begin
   -- 1) Address decoder
   reg_sel <= '1' when (per_en = '1' and per_addr(13 downto 3) = BASE_REG) else '0';
 
-  process (reg_sel, per_addr)
+  -- Decode the peripheral address into register selects.
+  p_address_decode : process (reg_sel, per_addr)
   begin
+
     reg_dec <= (others => '0');
+
     if reg_sel = '1' then
       reg_dec(to_integer(unsigned(per_addr(2 downto 0)))) <= '1';
     end if;
-  end process;
+
+  end process p_address_decode;
 
   reg_read  <= '1' when per_we = "00" else '0';
   reg_write <= '1' when per_we /= "00" else '0';
   reg_lo_wr <= reg_dec when per_we(0) = '1' else (others => '0');
   reg_hi_wr <= reg_dec when per_we(1) = '1' else (others => '0');
   reg_wr    <= reg_dec when reg_write = '1' else (others => '0');
-  reg_rd    <= reg_dec when reg_read = '1'  else (others => '0');
+  reg_rd    <= reg_dec when reg_read = '1' else (others => '0');
 
   -- Next byte-merged values for immediate 32-bit commit
-  ctrl_next(7 downto 0)   <= per_din(7 downto 0)   when per_we(0) = '1' else ctrl_reg(7 downto 0);
-  ctrl_next(15 downto 8)  <= per_din(15 downto 8)  when per_we(1) = '1' else ctrl_reg(15 downto 8);
-  tx_hi_next(7 downto 0)  <= per_din(7 downto 0)   when per_we(0) = '1' else tx_hi_reg(7 downto 0);
-  tx_hi_next(15 downto 8) <= per_din(15 downto 8)  when per_we(1) = '1' else tx_hi_reg(15 downto 8);
+  ctrl_next(7 downto 0)   <= per_din(7 downto 0) when per_we(0) = '1' else ctrl_reg(7 downto 0);
+  ctrl_next(15 downto 8)  <= per_din(15 downto 8) when per_we(1) = '1' else ctrl_reg(15 downto 8);
+  tx_hi_next(7 downto 0)  <= per_din(7 downto 0) when per_we(0) = '1' else tx_hi_reg(7 downto 0);
+  tx_hi_next(15 downto 8) <= per_din(15 downto 8) when per_we(1) = '1' else tx_hi_reg(15 downto 8);
   ep_mod_id               <= std_logic_vector(unsigned(ep_sel_reg(6 downto 0)) + 1);
 
   -- 2) Registers (byte-lane writable via per_we(0)/per_we(1))
-  process (mclk, puc_rst)
+  p_registers : process (mclk, puc_rst)
   begin
+
     if puc_rst = '1' then
       ep_sel_reg <= (others => '0');
       ctrl_reg   <= (others => '0');
@@ -210,23 +233,25 @@ begin
       tx_hi_reg  <= (others => '0');
       rx_hi_reg  <= (others => '0');
     elsif rising_edge(mclk) then
-      if reg_lo_wr(REG_EP_SEL) = '1' then ep_sel_reg(7 downto 0)  <= per_din(7 downto 0);  end if;
+      if reg_lo_wr(REG_EP_SEL) = '1' then ep_sel_reg(7 downto 0) <= per_din(7 downto 0);  end if;
       if reg_hi_wr(REG_EP_SEL) = '1' then ep_sel_reg(15 downto 8) <= per_din(15 downto 8); end if;
-      if reg_lo_wr(REG_CTRL) = '1'   then ctrl_reg(7 downto 0)    <= per_din(7 downto 0);  end if;
-      if reg_hi_wr(REG_CTRL) = '1'   then ctrl_reg(15 downto 8)   <= per_din(15 downto 8); end if;
-      if reg_lo_wr(REG_TX_LO) = '1'  then tx_lo_reg(7 downto 0)   <= per_din(7 downto 0);  end if;
-      if reg_hi_wr(REG_TX_LO) = '1'  then tx_lo_reg(15 downto 8)  <= per_din(15 downto 8); end if;
-      if reg_lo_wr(REG_TX_HI) = '1'  then tx_hi_reg(7 downto 0)   <= per_din(7 downto 0);  end if;
-      if reg_hi_wr(REG_TX_HI) = '1'  then tx_hi_reg(15 downto 8)  <= per_din(15 downto 8); end if;
+      if reg_lo_wr(REG_CTRL) = '1'   then ctrl_reg(7 downto 0) <= per_din(7 downto 0);  end if;
+      if reg_hi_wr(REG_CTRL) = '1'   then ctrl_reg(15 downto 8) <= per_din(15 downto 8); end if;
+      if reg_lo_wr(REG_TX_LO) = '1'  then tx_lo_reg(7 downto 0) <= per_din(7 downto 0);  end if;
+      if reg_hi_wr(REG_TX_LO) = '1'  then tx_lo_reg(15 downto 8) <= per_din(15 downto 8); end if;
+      if reg_lo_wr(REG_TX_HI) = '1'  then tx_hi_reg(7 downto 0) <= per_din(7 downto 0);  end if;
+      if reg_hi_wr(REG_TX_HI) = '1'  then tx_hi_reg(15 downto 8) <= per_din(15 downto 8); end if;
       if reg_rd(REG_RX_LO) = '1' and bus_ack = '1' then
         rx_hi_reg <= bus_data_out(31 downto 16);
       end if;
     end if;
-  end process;
+
+  end process p_registers;
 
   -- 3) 16-bit BackBone to 32-bit generic MPI buffer bridge
-  process (reg_rd, reg_wr, ep_mod_id, ctrl_next, tx_hi_next, tx_lo_reg)
+  p_mpi_transfer : process (reg_rd, reg_wr, ep_mod_id, ctrl_next, tx_hi_next, tx_lo_reg)
   begin
+
     bus_en      <= '0';
     bus_we      <= '0';
     bus_addr    <= (others => '0');
@@ -255,13 +280,16 @@ begin
       bus_we   <= '0';
       bus_addr <= X"000" & ep_mod_id & "0" & X"000";
     end if;
-  end process;
+
+  end process p_mpi_transfer;
 
   -- 4) Data output generation (OR-bus compatible: 0x0000 when unselected/write)
   mpi_bus_lo <= bus_data_out(15 downto 0) when bus_ack = '1' else (others => '0');
 
-  process (reg_rd, mpi_bus_lo, ep_sel_reg, ctrl_reg, tx_lo_reg, tx_hi_reg, rx_hi_reg)
+  -- Select the addressed register during a read.
+  p_read_mux : process (reg_rd, mpi_bus_lo, ep_sel_reg, ctrl_reg, tx_lo_reg, tx_hi_reg, rx_hi_reg)
   begin
+
     if reg_rd(REG_INFO) = '1' then
       per_dout <= mpi_bus_lo;
     elsif reg_rd(REG_EP_SEL) = '1' then
@@ -281,14 +309,16 @@ begin
     else
       per_dout <= (others => '0');
     end if;
-  end process;
 
-  mpi_buffer : peripheral_mpi_buffer
+  end process p_read_mux;
+
+  -- Connect the decoded bus transfer to the shared endpoint buffer.
+  u_mpi_buffer : peripheral_mpi_buffer
     generic map (
       NOC_FLIT_WIDTH => NOC_FLIT_WIDTH,
       SIZE           => SIZE,
       N              => N
-      )
+    )
     port map (
       clk => mclk,
       rst => puc_rst,
@@ -313,5 +343,6 @@ begin
       bus_err      => bus_err,
 
       irq => irq
-      );
-end rtl;
+    );
+
+end architecture rtl;

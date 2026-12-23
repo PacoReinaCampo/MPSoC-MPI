@@ -38,21 +38,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture completed bus transfers for checking.
 class peripheral_monitor;
+  // Virtual interface used to access the APB signals.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Connect the interface and transaction channels used by this component.
+  function new(input mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Observations sent to the checker.
+               input virtual peripheral_design_if vif  // Shared interface handle.
+                 );
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Sample requests and responses at transfer completion.
   task run();
+    // Transaction assembled from the sampled bus signals.
     peripheral_transaction obs;
     forever begin
       @(posedge vif.pclk);
       if (vif.presetn && vif.psel && vif.penable && vif.pready) begin
-        obs = new();
+        obs          = new();
         obs.addr     = vif.paddr;
         obs.is_write = vif.pwrite;
         obs.strb     = vif.pstrb;

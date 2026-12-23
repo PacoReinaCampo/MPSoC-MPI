@@ -39,221 +39,291 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-library osvvm;
-use osvvm.CoveragePkg.all;
-use work.peripheral_axi4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+library osvvm;
+  use osvvm.CoveragePkg.all;
+  use work.peripheral_axi4_pkg.all;
+
+-- Share the AXI4 reference definitions used by the transaction checks.
 package peripheral_osvvm_model_pkg is
 
   component peripheral_osvvm_model is
     generic (
-    MEM_DEPTH : positive := 64
+      -- Storage capacity in words.
+      MEM_DEPTH : positive := 64
     );
     port (
-    aclk     : in  std_logic;
-    aresetn  : in  std_logic;
+      -- AXI clock, active-low reset and channel handshakes.
+      aclk    : in    std_logic;
+      aresetn : in    std_logic;
 
-    -- Write Address Channel (AW)
-    awid     : in  std_logic_vector(3 downto 0);
-    awaddr   : in  std_logic_vector(31 downto 0);
-    awlen    : in  std_logic_vector(7 downto 0);
-    awsize   : in  std_logic_vector(2 downto 0);
-    awburst  : in  std_logic_vector(1 downto 0);
-    awlock   : in  std_logic;
-    awcache  : in  std_logic_vector(3 downto 0);
-    awprot   : in  std_logic_vector(2 downto 0);
-    awqos    : in  std_logic_vector(3 downto 0);
-    awregion : in  std_logic_vector(3 downto 0);
-    awvalid  : in  std_logic;
-    awready  : out std_logic;
+      -- Write Address Channel (AW)
+      awid     : in    std_logic_vector(3 downto 0);
+      awaddr   : in    std_logic_vector(31 downto 0);
+      awlen    : in    std_logic_vector(7 downto 0);
+      awsize   : in    std_logic_vector(2 downto 0);
+      awburst  : in    std_logic_vector(1 downto 0);
+      awlock   : in    std_logic;
+      awcache  : in    std_logic_vector(3 downto 0);
+      awprot   : in    std_logic_vector(2 downto 0);
+      awqos    : in    std_logic_vector(3 downto 0);
+      awregion : in    std_logic_vector(3 downto 0);
+      awvalid  : in    std_logic;
+      awready  : out   std_logic;
 
-    -- Write Data Channel (W)
-    wdata    : in  std_logic_vector(31 downto 0);
-    wstrb    : in  std_logic_vector(3 downto 0);
-    wlast    : in  std_logic;
-    wvalid   : in  std_logic;
-    wready   : out std_logic;
+      -- Write Data Channel (W)
+      wdata  : in    std_logic_vector(31 downto 0);
+      wstrb  : in    std_logic_vector(3 downto 0);
+      wlast  : in    std_logic;
+      wvalid : in    std_logic;
+      wready : out   std_logic;
 
-    -- Write Response Channel (B)
-    bid      : out std_logic_vector(3 downto 0);
-    bresp    : out std_logic_vector(1 downto 0);
-    bvalid   : out std_logic;
-    bready   : in  std_logic;
+      -- Write Response Channel (B)
+      bid    : out   std_logic_vector(3 downto 0);
+      bresp  : out   std_logic_vector(1 downto 0);
+      bvalid : out   std_logic;
+      bready : in    std_logic;
 
-    -- Read Address Channel (AR)
-    arid     : in  std_logic_vector(3 downto 0);
-    araddr   : in  std_logic_vector(31 downto 0);
-    arlen    : in  std_logic_vector(7 downto 0);
-    arsize   : in  std_logic_vector(2 downto 0);
-    arburst  : in  std_logic_vector(1 downto 0);
-    arlock   : in  std_logic;
-    arcache  : in  std_logic_vector(3 downto 0);
-    arprot   : in  std_logic_vector(2 downto 0);
-    arqos    : in  std_logic_vector(3 downto 0);
-    arregion : in  std_logic_vector(3 downto 0);
-    arvalid  : in  std_logic;
-    arready  : out std_logic;
+      -- Read Address Channel (AR)
+      arid     : in    std_logic_vector(3 downto 0);
+      araddr   : in    std_logic_vector(31 downto 0);
+      arlen    : in    std_logic_vector(7 downto 0);
+      arsize   : in    std_logic_vector(2 downto 0);
+      arburst  : in    std_logic_vector(1 downto 0);
+      arlock   : in    std_logic;
+      arcache  : in    std_logic_vector(3 downto 0);
+      arprot   : in    std_logic_vector(2 downto 0);
+      arqos    : in    std_logic_vector(3 downto 0);
+      arregion : in    std_logic_vector(3 downto 0);
+      arvalid  : in    std_logic;
+      arready  : out   std_logic;
 
-    -- Read Data Channel (R)
-    rid      : out std_logic_vector(3 downto 0);
-    rdata    : out std_logic_vector(31 downto 0);
-    rresp    : out std_logic_vector(1 downto 0);
-    rlast    : out std_logic;
-    rvalid   : out std_logic;
-    rready   : in  std_logic
+      -- Read Data Channel (R)
+      rid    : out   std_logic_vector(3 downto 0);
+      rdata  : out   std_logic_vector(31 downto 0);
+      rresp  : out   std_logic_vector(1 downto 0);
+      rlast  : out   std_logic;
+      rvalid : out   std_logic;
+      rready : in    std_logic
     );
   end component peripheral_osvvm_model;
 
+  -- Indices into the bus coverage counters.
   constant COV_BIN_FULL_WRITE : natural := 0;
   constant COV_BIN_PART_WRITE : natural := 1;
   constant COV_BIN_READBACK   : natural := 2;
   constant COV_BIN_CORNER     : natural := 3;
 
+  -- Per-scenario coverage storage.
+
   subtype bus_cov_bins_t is CovBinType(0 to 3);
 
+  -- Initialize the scenario coverage bins.
+
   function init_bus_cov return bus_cov_bins_t;
-  procedure mark_bus_bin(
+  -- Record a hit in the selected coverage bin.
+
+  procedure mark_bus_bin (
+    -- Coverage bins initialized before the first transaction.
     variable bins : inout bus_cov_bins_t;
-    constant idx  : in natural
+    -- Index of the transaction or coverage entry.
+    constant IDX : in natural
   );
-  function all_bus_bins_covered(bins : bus_cov_bins_t) return boolean;
+  -- Require an observation in every coverage bin.
+
+  function all_bus_bins_covered (
+    -- Coverage bins to inspect.
+    bins : bus_cov_bins_t
+  ) return boolean;
 
 end package peripheral_osvvm_model_pkg;
 
-package body peripheral_osvvm_model_pkg is
-  function init_bus_cov return bus_cov_bins_t is
-    variable res : bus_cov_bins_t;
-  begin
-    for i in res'range loop
-      res(i) := (
-        BinVal  => (1 => (i, i)),
-        Action  => COV_COUNT,
-        Count   => 0,
-        AtLeast => 1,
-        Weight  => 1
-      );
-    end loop;
-    return res;
-  end function;
+-- Implement the subprograms declared in the package interface.
 
-  procedure mark_bus_bin(
+package body peripheral_osvvm_model_pkg is
+
+  -- Initialize the scenario coverage bins.
+
+  function init_bus_cov return bus_cov_bins_t is
+
+    -- Coverage bins initialized before the first transaction.
+    variable res : bus_cov_bins_t;
+
+  begin
+
+    for i in res'range loop
+
+      res(i) := (
+                  BinVal  => (1 => (i, i)),
+                  Action  => COV_COUNT,
+                  Count   => 0,
+                  AtLeast => 1,
+                  Weight  => 1
+                );
+
+    end loop;
+
+    return res;
+
+  end function init_bus_cov;
+
+  -- Record a hit in the selected coverage bin.
+
+  procedure mark_bus_bin (
+    -- Coverage bins initialized before the first transaction.
     variable bins : inout bus_cov_bins_t;
-    constant idx  : in natural
+    -- Index of the transaction or coverage entry.
+    constant IDX : in natural
   ) is
   begin
-    bins(idx).Count := bins(idx).Count + 1;
-  end procedure;
 
-  function all_bus_bins_covered(bins : bus_cov_bins_t) return boolean is
+    bins(IDX).Count := bins(IDX).Count + 1;
+
+  end procedure mark_bus_bin;
+
+  -- Require an observation in every coverage bin.
+
+  function all_bus_bins_covered (
+    -- Coverage bins to inspect.
+    bins : bus_cov_bins_t
+  ) return boolean is
   begin
+
     for i in bins'range loop
+
       if bins(i).Count < bins(i).AtLeast then
         return false;
       end if;
+
     end loop;
+
     return true;
-  end function;
+
+  end function all_bus_bins_covered;
+
 end package body peripheral_osvvm_model_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_axi4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_axi4_pkg.all;
+
+-- Provide the reference response for AXI4 transfers.
 
 entity peripheral_osvvm_model is
   generic (
+    -- Storage capacity in words.
     MEM_DEPTH : positive := 64
   );
   port (
-    aclk     : in  std_logic;
-    aresetn  : in  std_logic;
+    -- AXI clock, active-low reset and channel handshakes.
+    aclk    : in    std_logic;
+    aresetn : in    std_logic;
 
     -- Write Address Channel (AW)
-    awid     : in  std_logic_vector(3 downto 0);
-    awaddr   : in  std_logic_vector(31 downto 0);
-    awlen    : in  std_logic_vector(7 downto 0);
-    awsize   : in  std_logic_vector(2 downto 0);
-    awburst  : in  std_logic_vector(1 downto 0);
-    awlock   : in  std_logic;
-    awcache  : in  std_logic_vector(3 downto 0);
-    awprot   : in  std_logic_vector(2 downto 0);
-    awqos    : in  std_logic_vector(3 downto 0);
-    awregion : in  std_logic_vector(3 downto 0);
-    awvalid  : in  std_logic;
-    awready  : out std_logic;
+    awid     : in    std_logic_vector(3 downto 0);
+    awaddr   : in    std_logic_vector(31 downto 0);
+    awlen    : in    std_logic_vector(7 downto 0);
+    awsize   : in    std_logic_vector(2 downto 0);
+    awburst  : in    std_logic_vector(1 downto 0);
+    awlock   : in    std_logic;
+    awcache  : in    std_logic_vector(3 downto 0);
+    awprot   : in    std_logic_vector(2 downto 0);
+    awqos    : in    std_logic_vector(3 downto 0);
+    awregion : in    std_logic_vector(3 downto 0);
+    awvalid  : in    std_logic;
+    awready  : out   std_logic;
 
     -- Write Data Channel (W)
-    wdata    : in  std_logic_vector(31 downto 0);
-    wstrb    : in  std_logic_vector(3 downto 0);
-    wlast    : in  std_logic;
-    wvalid   : in  std_logic;
-    wready   : out std_logic;
+    wdata  : in    std_logic_vector(31 downto 0);
+    wstrb  : in    std_logic_vector(3 downto 0);
+    wlast  : in    std_logic;
+    wvalid : in    std_logic;
+    wready : out   std_logic;
 
     -- Write Response Channel (B)
-    bid      : out std_logic_vector(3 downto 0);
-    bresp    : out std_logic_vector(1 downto 0);
-    bvalid   : out std_logic;
-    bready   : in  std_logic;
+    bid    : out   std_logic_vector(3 downto 0);
+    bresp  : out   std_logic_vector(1 downto 0);
+    bvalid : out   std_logic;
+    bready : in    std_logic;
 
     -- Read Address Channel (AR)
-    arid     : in  std_logic_vector(3 downto 0);
-    araddr   : in  std_logic_vector(31 downto 0);
-    arlen    : in  std_logic_vector(7 downto 0);
-    arsize   : in  std_logic_vector(2 downto 0);
-    arburst  : in  std_logic_vector(1 downto 0);
-    arlock   : in  std_logic;
-    arcache  : in  std_logic_vector(3 downto 0);
-    arprot   : in  std_logic_vector(2 downto 0);
-    arqos    : in  std_logic_vector(3 downto 0);
-    arregion : in  std_logic_vector(3 downto 0);
-    arvalid  : in  std_logic;
-    arready  : out std_logic;
+    arid     : in    std_logic_vector(3 downto 0);
+    araddr   : in    std_logic_vector(31 downto 0);
+    arlen    : in    std_logic_vector(7 downto 0);
+    arsize   : in    std_logic_vector(2 downto 0);
+    arburst  : in    std_logic_vector(1 downto 0);
+    arlock   : in    std_logic;
+    arcache  : in    std_logic_vector(3 downto 0);
+    arprot   : in    std_logic_vector(2 downto 0);
+    arqos    : in    std_logic_vector(3 downto 0);
+    arregion : in    std_logic_vector(3 downto 0);
+    arvalid  : in    std_logic;
+    arready  : out   std_logic;
 
     -- Read Data Channel (R)
-    rid      : out std_logic_vector(3 downto 0);
-    rdata    : out std_logic_vector(31 downto 0);
-    rresp    : out std_logic_vector(1 downto 0);
-    rlast    : out std_logic;
-    rvalid   : out std_logic;
-    rready   : in  std_logic
+    rid    : out   std_logic_vector(3 downto 0);
+    rdata  : out   std_logic_vector(31 downto 0);
+    rresp  : out   std_logic_vector(1 downto 0);
+    rlast  : out   std_logic;
+    rvalid : out   std_logic;
+    rready : in    std_logic
   );
 end entity peripheral_osvvm_model;
 
+-- Model the AXI4 target registers and transfer responses.
+
 architecture behavioral of peripheral_osvvm_model is
+
+  -- Word array indexed by the decoded bus address.
+
   type mem_t is array (0 to MEM_DEPTH - 1) of std_logic_vector(31 downto 0);
+
+  -- Phases of independent read and write transactions.
+
+  type wr_state_t is (STATE_W_IDLE, STATE_W_DATA, STATE_W_RESP);
+
+  -- Read phases from acceptance to the final response.
+
+  type rd_state_t is (STATE_R_IDLE, STATE_R_DATA);
+
+  -- Data storage for the bus target.
   signal memory : mem_t := (others => (others => '0'));
 
-  type wr_state_t is (W_IDLE, W_DATA, W_RESP);
-  type rd_state_t is (R_IDLE, R_DATA);
+  -- Write-channel progress and pending transaction information.
+  signal wr_st    : wr_state_t                   := STATE_W_IDLE;
+  signal wr_id    : std_logic_vector(3 downto 0) := (others => '0');
+  signal wr_addr  : unsigned(31 downto 0)        := (others => '0');
+  signal wr_rem   : unsigned(7 downto 0)         := (others => '0');
+  signal wr_burst : std_logic_vector(1 downto 0) := AXI_BURST_TYPE_INCR;
+  signal wr_err   : std_logic                    := '0';
 
-  signal wr_st    : wr_state_t := W_IDLE;
-  signal wr_id    : std_logic_vector(3 downto 0)  := (others => '0');
-  signal wr_addr  : unsigned(31 downto 0)         := (others => '0');
-  signal wr_rem   : unsigned(7 downto 0)          := (others => '0');
-  signal wr_burst : std_logic_vector(1 downto 0)  := AXI_BURST_TYPE_INCR;
-  signal wr_err   : std_logic := '0';
+  -- Read-channel progress and pending transaction information.
+  signal rd_st    : rd_state_t                   := STATE_R_IDLE;
+  signal rd_id    : std_logic_vector(3 downto 0) := (others => '0');
+  signal rd_addr  : unsigned(31 downto 0)        := (others => '0');
+  signal rd_rem   : unsigned(7 downto 0)         := (others => '0');
+  signal rd_burst : std_logic_vector(1 downto 0) := AXI_BURST_TYPE_INCR;
 
-  signal rd_st    : rd_state_t := R_IDLE;
-  signal rd_id    : std_logic_vector(3 downto 0)  := (others => '0');
-  signal rd_addr  : unsigned(31 downto 0)         := (others => '0');
-  signal rd_rem   : unsigned(7 downto 0)          := (others => '0');
-  signal rd_burst : std_logic_vector(1 downto 0)  := AXI_BURST_TYPE_INCR;
-
-  signal awready_q : std_logic := '1';
-  signal wready_q  : std_logic := '0';
+  -- AXI write-address channel and capture handshake.
+  signal awready_q : std_logic                    := '1';
+  signal wready_q  : std_logic                    := '0';
   signal bid_q     : std_logic_vector(3 downto 0) := (others => '0');
   signal bresp_q   : std_logic_vector(1 downto 0) := AXI_RESPONSE_OKAY;
-  signal bvalid_q  : std_logic := '0';
+  signal bvalid_q  : std_logic                    := '0';
 
-  signal arready_q : std_logic := '1';
+  -- AXI read-address channel and capture handshake.
+  signal arready_q : std_logic                     := '1';
   signal rid_q     : std_logic_vector(3 downto 0)  := (others => '0');
   signal rdata_q   : std_logic_vector(31 downto 0) := (others => '0');
   signal rresp_q   : std_logic_vector(1 downto 0)  := AXI_RESPONSE_OKAY;
-  signal rlast_q   : std_logic := '0';
-  signal rvalid_q  : std_logic := '0';
+  signal rlast_q   : std_logic                     := '0';
+  signal rvalid_q  : std_logic                     := '0';
+
 begin
+
   awready <= awready_q;
   wready  <= wready_q;
   bid     <= bid_q;
@@ -267,15 +337,20 @@ begin
   rlast   <= rlast_q;
   rvalid  <= rvalid_q;
 
-  process (aclk, aresetn)
-    variable idx      : integer range 0 to MEM_DEPTH - 1;
-    variable word_v   : std_logic_vector(31 downto 0);
-    variable next_a   : unsigned(31 downto 0);
-    variable cur_err  : std_logic;
+  -- Update bus state on the active clock edge and honor reset priority.
+  p_registers : process (aclk, aresetn)
+
+    -- Index into the selected buffer or register bank.
+    variable idx     : integer range 0 to MEM_DEPTH - 1;
+    variable word_v  : std_logic_vector(31 downto 0);
+    variable next_a  : unsigned(31 downto 0);
+    variable cur_err : std_logic;
+
   begin
+
     if aresetn = '0' then
       memory    <= (others => (others => '0'));
-      wr_st     <= W_IDLE;
+      wr_st     <= STATE_W_IDLE;
       wr_id     <= (others => '0');
       wr_addr   <= (others => '0');
       wr_rem    <= (others => '0');
@@ -287,7 +362,7 @@ begin
       bresp_q   <= AXI_RESPONSE_OKAY;
       bvalid_q  <= '0';
 
-      rd_st     <= R_IDLE;
+      rd_st     <= STATE_R_IDLE;
       rd_id     <= (others => '0');
       rd_addr   <= (others => '0');
       rd_rem    <= (others => '0');
@@ -301,7 +376,9 @@ begin
     elsif rising_edge(aclk) then
       -- Write FSM
       case wr_st is
-        when W_IDLE =>
+
+        when STATE_W_IDLE =>
+
           awready_q <= '1';
           wready_q  <= '0';
           bvalid_q  <= '0';
@@ -313,10 +390,11 @@ begin
             wr_err    <= '0';
             awready_q <= '0';
             wready_q  <= '1';
-            wr_st     <= W_DATA;
+            wr_st     <= STATE_W_DATA;
           end if;
 
-        when W_DATA =>
+        when STATE_W_DATA =>
+
           if wvalid = '1' and wready_q = '1' then
             cur_err := wr_err;
             if wr_addr(31 downto 8) /= x"000000" then
@@ -324,11 +402,15 @@ begin
             else
               idx    := to_integer(wr_addr(7 downto 2));
               word_v := memory(idx);
+
               for b in 0 to 3 loop
+
                 if wstrb(b) = '1' then
                   word_v(8 * b + 7 downto 8 * b) := wdata(8 * b + 7 downto 8 * b);
                 end if;
+
               end loop;
+
               memory(idx) <= word_v;
             end if;
             wr_err <= cur_err;
@@ -346,23 +428,27 @@ begin
                 bresp_q <= AXI_RESPONSE_OKAY;
               end if;
               bvalid_q <= '1';
-              wr_st    <= W_RESP;
+              wr_st    <= STATE_W_RESP;
             else
               wr_rem <= wr_rem - 1;
             end if;
           end if;
 
-        when W_RESP =>
+        when STATE_W_RESP =>
+
           if bvalid_q = '1' and bready = '1' then
             bvalid_q  <= '0';
             awready_q <= '1';
-            wr_st     <= W_IDLE;
+            wr_st     <= STATE_W_IDLE;
           end if;
+
       end case;
 
       -- Read FSM
       case rd_st is
-        when R_IDLE =>
+
+        when STATE_R_IDLE =>
+
           arready_q <= '1';
           rvalid_q  <= '0';
           rlast_q   <= '0';
@@ -387,16 +473,17 @@ begin
               rlast_q <= '0';
             end if;
             rvalid_q <= '1';
-            rd_st    <= R_DATA;
+            rd_st    <= STATE_R_DATA;
           end if;
 
-        when R_DATA =>
+        when STATE_R_DATA =>
+
           if rvalid_q = '1' and rready = '1' then
             if rd_rem = 0 then
               rvalid_q  <= '0';
               rlast_q   <= '0';
               arready_q <= '1';
-              rd_st     <= R_IDLE;
+              rd_st     <= STATE_R_IDLE;
             else
               if rd_burst = AXI_BURST_TYPE_INCR then
                 next_a := rd_addr + 4;
@@ -420,7 +507,11 @@ begin
               end if;
             end if;
           end if;
+
       end case;
+
     end if;
-  end process;
+
+  end process p_registers;
+
 end architecture behavioral;

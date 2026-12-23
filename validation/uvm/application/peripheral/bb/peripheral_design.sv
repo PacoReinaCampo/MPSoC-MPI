@@ -40,12 +40,15 @@
 
 import peripheral_bb_pkg::*;
 
+// Exercise the Backbone MPI wrapper with a closed NoC loopback path.
 module peripheral_design #(
+  // Register base, flit width, buffer size and endpoint count.
   parameter [14:0] BASE_ADDR      = BB_BASE_ADDR,
   parameter        NOC_FLIT_WIDTH = 32,
   parameter        SIZE           = 16,
   parameter        N              = 1
 ) (
+  // Backbone response and status signals.
   output logic [BB_DATA_WIDTH-1:0] per_dout,
   output logic                     irq,
   input  logic                     mclk,
@@ -56,17 +59,19 @@ module peripheral_design #(
   input  logic                     puc_rst
 );
 
+  // Feed outgoing flits back to the input with the corresponding ready and valid signals.
   logic [N*NOC_FLIT_WIDTH-1:0] noc_loop_flit;
   logic [N               -1:0] noc_loop_last;
   logic [N               -1:0] noc_loop_valid;
   logic [N               -1:0] noc_loop_ready;
 
+  // Loop all output channels back to their matching input channels.
   peripheral_mpi_bb #(
     .BASE_ADDR     (BASE_ADDR),
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
     .SIZE          (SIZE),
     .N             (N)
-  ) dut (
+  ) u_dut (
     .mclk   (mclk),
     .puc_rst(puc_rst),
 

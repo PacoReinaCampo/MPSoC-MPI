@@ -42,32 +42,41 @@
 
 import peripheral_apb4_pkg::*;
 
-module peripheral_testbench;
+// Connect the APB design to the class-based test environment.
+module peripheral_tb;
+  // Clock shared by the interface and design under test.
   bit pclk;
 
-  always #5 pclk = ~pclk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 pclk = ~pclk;
+  end
 
-  peripheral_design_if vif (pclk);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_design_if u_vif (.pclk(pclk));
 
-  peripheral_design dut (
-    .pclk   (vif.pclk),
-    .presetn(vif.presetn),
-    .paddr  (vif.paddr),
-    .pprot  (vif.pprot),
-    .psel   (vif.psel),
-    .penable(vif.penable),
-    .pwrite (vif.pwrite),
-    .pwdata (vif.pwdata),
-    .pstrb  (vif.pstrb),
-    .pready (vif.pready),
-    .prdata (vif.prdata),
-    .pslverr(vif.pslverr)
+  // Connect the design to the signals driven and sampled by the test.
+  peripheral_design u_dut (
+    .pclk   (u_vif.pclk),
+    .presetn(u_vif.presetn),
+    .paddr  (u_vif.paddr),
+    .pprot  (u_vif.pprot),
+    .psel   (u_vif.psel),
+    .penable(u_vif.penable),
+    .pwrite (u_vif.pwrite),
+    .pwdata (u_vif.pwdata),
+    .pstrb  (u_vif.pstrb),
+    .pready (u_vif.pready),
+    .prdata (u_vif.prdata),
+    .pslverr(u_vif.pslverr)
   );
 
-  peripheral_test t1 (vif);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_test u_test (.vif(u_vif));
 
-  initial begin
+  // Trace the testbench hierarchy from the start of simulation.
+  initial begin : p_trace
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

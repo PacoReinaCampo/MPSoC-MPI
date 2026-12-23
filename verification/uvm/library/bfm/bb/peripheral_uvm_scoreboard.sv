@@ -38,61 +38,74 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check completed transfers against a reference memory.
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
   `uvm_component_utils(peripheral_uvm_scoreboard)
+  // Analysis input for observed transactions.
   uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) item_collect_export;
-  logic [15:0] golden [0:3];
+  logic [15:0] golden[0:3];
   int compare_cnt;
   int errors;
   int expected_cnt;
 
-  function new(string name = "scoreboard", uvm_component parent = null);
+  // Bind the component to its parent in the UVM hierarchy.
+  function new(input string name = "scoreboard",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null  // Owning UVM component.
+                 );
     super.new(name, parent);
     item_collect_export = new("item_collect_export", this);
-    compare_cnt  = 0;
-    errors       = 0;
-    expected_cnt = 17;
+    compare_cnt         = 0;
+    errors              = 0;
+    expected_cnt        = 17;
     for (int i = 0; i < 4; i++) golden[i] = '0;
   endfunction
 
-  function void write(peripheral_uvm_sequence_item tr);
-      begin
-        string msg;
-        bit selected;
-        logic [1:0] idx;
-        selected = (tr.addr[BB_ADDR_WIDTH-1:2] == BB_BASE_ADDR[14:3]);
-        idx      = tr.addr[1:0];
-        if (tr.is_write) begin
-          if (tr.rdata !== 16'h0000) begin
-            msg = $sformatf("BB write at %h drove non-zero per_dout=%h", tr.addr, tr.rdata);
-            errors++;
-            `uvm_error("SCOREBOARD", msg);
-          end
-          if (selected) begin
-            if (tr.strb[0]) golden[idx][ 7:0] = tr.wdata[ 7:0];
-            if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
-          end
-        end else begin
-          logic [15:0] exp_val;
-          exp_val = selected ? golden[idx] : 16'h0000;
-          if (tr.rdata !== exp_val) begin
-            msg = $sformatf("BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, exp_val);
-            errors++;
-            `uvm_error("SCOREBOARD", msg);
-          end
-        end
-        compare_cnt++;
+  // Compare the observed response with the reference result.
+  function void write(
+  // Completed transfer from the monitor.
+                      input peripheral_uvm_sequence_item tr);
+    // Diagnostic text and address decode for the current comparison.
+    string       msg;
+    bit          selected;
+    logic  [1:0] idx;  // Reference memory word selected by the request.
+    selected = (tr.addr[BB_ADDR_WIDTH-1:2] == BB_BASE_ADDR[14:3]);
+    idx      = tr.addr[1:0];
+    if (tr.is_write) begin
+      if (tr.rdata !== 16'h0000) begin
+        msg = $sformatf("BB write at %h drove non-zero per_dout=%h", tr.addr, tr.rdata);
+        errors++;
+        `uvm_error("SCOREBOARD", msg);
       end
+      if (selected) begin
+        if (tr.strb[0]) golden[idx][7:0] = tr.wdata[7:0];
+        if (tr.strb[1]) golden[idx][15:8] = tr.wdata[15:8];
+      end
+    end else begin
+      logic [15:0] exp_val;  // Unselected reads return zero.
+      exp_val = selected ? golden[idx] : 16'h0000;
+      if (tr.rdata !== exp_val) begin
+        msg = $sformatf("BB read mismatch at %h: got %h expected %h", tr.addr, tr.rdata, exp_val);
+        errors++;
+        `uvm_error("SCOREBOARD", msg);
+      end
+    end
+    compare_cnt++;
   endfunction
 
-  function void check_phase(uvm_phase phase);
+  // Check that all expected comparisons completed.
+  function void check_phase(
+  // Check phase after the final transaction.
+                            input uvm_phase phase);
     super.check_phase(phase);
     if (errors != 0 || compare_cnt != expected_cnt)
-      `uvm_fatal(get_type_name(), $sformatf("UVM BB check failed: compared=%0d expected=%0d errors=%0d",
-                                            compare_cnt, expected_cnt, errors))
+      `uvm_fatal(get_type_name(), $sformatf(
+                 "UVM BB check failed: compared=%0d expected=%0d errors=%0d", compare_cnt, expected_cnt, errors))
   endfunction
 
-  function void report_phase(uvm_phase phase);
+  // Report the outcome after transaction checking.
+  function void report_phase(
+  // Reporting phase after transaction checks.
+                             input uvm_phase phase);
     super.report_phase(phase);
     $display("Peripheral uvm BB template PASS (%0d transactions)", compare_cnt);
   endfunction

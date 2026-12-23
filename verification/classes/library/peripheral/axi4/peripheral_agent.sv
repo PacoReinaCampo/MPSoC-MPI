@@ -38,18 +38,21 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Group the driver and monitor with the stimulus source.
 class peripheral_agent;
+  // Transaction source and bus access components.
   peripheral_generator generator;
   peripheral_driver    driver;
   peripheral_monitor   monitor;
 
+  // Mailboxes carry requests from generation through completion.
   mailbox #(peripheral_transaction) gen2drv;
   mailbox #(peripheral_transaction) drv2mon;
 
-  function new(
-    virtual peripheral_design_if vif,
-    mailbox #(peripheral_transaction) mon2scb
-  );
+  // Connect the interface and transaction channels used by this component.
+  function new(input virtual peripheral_design_if vif,  // Shared interface handle.
+               input mailbox#(peripheral_transaction) mon2scb  // Observations sent to the checker.
+                 );
     gen2drv   = new();
     drv2mon   = new();
     generator = new(gen2drv);
@@ -57,8 +60,10 @@ class peripheral_agent;
     monitor   = new(vif, drv2mon, mon2scb);
   endfunction
 
+  // Start stimulus, drive and observation threads together.
   task run();
-    fork
+    // Run the driver and monitor alongside request generation.
+    fork : blk_run_agent
       generator.run();
       driver.run(generator.count);
       monitor.run(generator.count);

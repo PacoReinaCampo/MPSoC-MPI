@@ -40,9 +40,12 @@
 
 import peripheral_bb_pkg::*;
 
+// Drive BackBone accesses and check the observed responses.
 interface peripheral_design_if (
+  // BackBone clock used by the driver tasks.
   input logic mclk
 );
+  // Reset and BackBone transfer signals driven or sampled by the testbench.
   logic                     puc_rst;
   logic [BB_ADDR_WIDTH-1:0] per_addr;
   logic [BB_DATA_WIDTH-1:0] per_din;
@@ -51,6 +54,7 @@ interface peripheral_design_if (
   logic [BB_DATA_WIDTH-1:0] per_dout;
   logic                     irq;
 
+  // Drive the reset interval with the request lines idle.
   task automatic reset_bus;
     puc_rst  = 1'b1;
     per_addr = '0;
@@ -62,54 +66,54 @@ interface peripheral_design_if (
     @(negedge mclk);
   endtask
 
-  task automatic write_reg(
-    input logic [BB_ADDR_WIDTH-1:0] addr,
-    input logic [BB_DATA_WIDTH-1:0] wdata,
-    input logic [  BB_WE_WIDTH-1:0] we
-  );
+  // Drive the address, byte strobes and data for a register write.
+  task automatic write_reg(input logic [BB_ADDR_WIDTH-1:0] addr,  // Word address of the transfer.
+                           input logic [BB_DATA_WIDTH-1:0] wdata,  // Write payload.
+                           input logic [BB_WE_WIDTH-1:0] we  /* Write enable. */);
     @(negedge mclk);
     per_addr = addr;
     per_din  = wdata;
     per_en   = 1'b1;
     per_we   = we;
     #1;
-    if (per_dout !== 16'h0000)
-      $fatal(1, "MPI BB per_dout must be 0x0000 during write at %h, got %h", addr, per_dout);
+    if (per_dout !== 16'h0000) $fatal(1, "MPI BB per_dout must be 0x0000 during write at %h, got %h", addr, per_dout);
     @(posedge mclk);
     @(negedge mclk);
     per_en = 1'b0;
     per_we = 2'b00;
   endtask
 
-  task automatic read_reg(
-    input logic [BB_ADDR_WIDTH-1:0] addr,
-    input logic [BB_DATA_WIDTH-1:0] exp_data
-  );
+  // Read the addressed register and check its value.
+  task automatic read_reg(input logic [BB_ADDR_WIDTH-1:0] addr,  // Word address of the transfer.
+                          input logic [BB_DATA_WIDTH-1:0] exp_data  /* Expected read payload. */);
     @(negedge mclk);
     per_addr = addr;
     per_din  = 16'h0000;
     per_en   = 1'b1;
     per_we   = 2'b00;
     #1;
-    if (per_dout !== exp_data)
-      $fatal(1, "MPI BB read mismatch at %h: got %h expected %h", addr, per_dout, exp_data);
+    if (per_dout !== exp_data) $fatal(1, "MPI BB read mismatch at %h: got %h expected %h", addr, per_dout, exp_data);
     @(posedge mclk);
     @(negedge mclk);
     per_en = 1'b0;
   endtask
 
-  task automatic run;
-    reset_bus();
+  // Exercise bus accesses and check each expected response.
+  task automatic run();
+    begin : blk_reset
+      // Establish idle bus levels before checking register accesses.
+      reset_bus();
+    end
     // 1. Read module count N=1
     read_reg(BB_BASE_WORD + 14'd0, 16'h0001);
     // 2. Enable endpoint 0 & check status
     write_reg(BB_BASE_WORD + 14'd2, 16'h0001, 2'b11);
-    read_reg (BB_BASE_WORD + 14'd3, 16'h0000);
+    read_reg(BB_BASE_WORD + 14'd3, 16'h0000);
     // 3. Byte-lane write test (per_we[0] low byte, per_we[1] high byte)
     write_reg(BB_BASE_WORD + 14'd4, 16'h1234, 2'b11);
     write_reg(BB_BASE_WORD + 14'd4, 16'h00EF, 2'b01);
     write_reg(BB_BASE_WORD + 14'd4, 16'hBE00, 2'b10);
-    read_reg (BB_BASE_WORD + 14'd4, 16'hBEEF);
+    read_reg(BB_BASE_WORD + 14'd4, 16'hBEEF);
     // 4. Send 2-flit 32-bit packet through NoC loopback
     write_reg(BB_BASE_WORD + 14'd4, 16'h0002, 2'b11);
     write_reg(BB_BASE_WORD + 14'd5, 16'h0000, 2'b11);

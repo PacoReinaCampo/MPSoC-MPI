@@ -40,62 +40,68 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- AXI4 slave interface for bus functional models.
 
 entity peripheral_bfm_slave_axi4 is
   port (
     -- Global Signals
-    aclk    : in std_logic;
-    aresetn : in std_logic;  -- Active LOW
+    aclk    : in    std_logic;
+    aresetn : in    std_logic; -- Active LOW
 
     -- Write Address Channel
-    awid    : in  std_logic_vector(3 downto 0);   -- Address Write ID
-    awaddr  : in  std_logic_vector(31 downto 0);  -- Write Address
-    awlen   : in  std_logic_vector(3 downto 0);   -- Burst Length
-    awsize  : in  std_logic_vector(2 downto 0);   -- Burst Size
-    awburst : in  std_logic_vector(1 downto 0);   -- Burst Type
-    awlock  : in  std_logic_vector(1 downto 0);   -- Lock Type
-    awcache : in  std_logic_vector(3 downto 0);   -- Cache Type
-    awprot  : in  std_logic_vector(2 downto 0);   -- Protection Type
-    awvalid : in  std_logic;                      -- Write Address Valid
-    awready : out std_logic;                      -- Write Address Ready
+    awid    : in    std_logic_vector(3 downto 0);  -- Address Write ID
+    awaddr  : in    std_logic_vector(31 downto 0); -- Write Address
+    awlen   : in    std_logic_vector(3 downto 0);  -- Burst Length
+    awsize  : in    std_logic_vector(2 downto 0);  -- Burst Size
+    awburst : in    std_logic_vector(1 downto 0);  -- Burst Type
+    awlock  : in    std_logic_vector(1 downto 0);  -- Lock Type
+    awcache : in    std_logic_vector(3 downto 0);  -- Cache Type
+    awprot  : in    std_logic_vector(2 downto 0);  -- Protection Type
+    awvalid : in    std_logic;                     -- Write Address Valid
+    awready : out   std_logic;                     -- Write Address Ready
 
     -- Write Data Channel
-    wid    : in  std_logic_vector(3 downto 0);   -- Write ID
-    wdata  : in  std_logic_vector(31 downto 0);  -- Write Data
-    wstrb  : in  std_logic_vector(3 downto 0);   -- Write Strobes
-    wlast  : in  std_logic;                      -- Write Last
-    wvalid : in  std_logic;                      -- Write Valid
-    wready : out std_logic;                      -- Write Ready
+    wid    : in    std_logic_vector(3 downto 0);  -- Write ID
+    wdata  : in    std_logic_vector(31 downto 0); -- Write Data
+    wstrb  : in    std_logic_vector(3 downto 0);  -- Write Strobes
+    wlast  : in    std_logic;                     -- Write Last
+    wvalid : in    std_logic;                     -- Write Valid
+    wready : out   std_logic;                     -- Write Ready
 
     -- Write Response Channel
-    bid    : out std_logic_vector(3 downto 0);  -- Response ID
-    bresp  : out std_logic_vector(1 downto 0);  -- Write Response
-    bvalid : out std_logic;                     -- Write Response Valid
-    bready : in  std_logic;                     -- Response Ready
+    bid    : out   std_logic_vector(3 downto 0); -- Response ID
+    bresp  : out   std_logic_vector(1 downto 0); -- Write Response
+    bvalid : out   std_logic;                    -- Write Response Valid
+    bready : in    std_logic;                    -- Response Ready
 
     -- Read Address Channel
-    arid    : in  std_logic_vector(3 downto 0);   -- Read Address ID
-    araddr  : in  std_logic_vector(31 downto 0);  -- Read Address
-    arlen   : in  std_logic_vector(3 downto 0);   -- Burst Length
-    arsize  : in  std_logic_vector(2 downto 0);   -- Burst Size
-    arlock  : in  std_logic_vector(1 downto 0);   -- Lock Type
-    arcache : in  std_logic_vector(3 downto 0);   -- Cache Type
-    arprot  : in  std_logic_vector(2 downto 0);   -- Protection Type
-    arvalid : in  std_logic;                      -- Read Address Valid
-    arready : out std_logic;                      -- Read Address Ready
+    arid    : in    std_logic_vector(3 downto 0);  -- Read Address ID
+    araddr  : in    std_logic_vector(31 downto 0); -- Read Address
+    arlen   : in    std_logic_vector(3 downto 0);  -- Burst Length
+    arsize  : in    std_logic_vector(2 downto 0);  -- Burst Size
+    arlock  : in    std_logic_vector(1 downto 0);  -- Lock Type
+    arcache : in    std_logic_vector(3 downto 0);  -- Cache Type
+    arprot  : in    std_logic_vector(2 downto 0);  -- Protection Type
+    arvalid : in    std_logic;                     -- Read Address Valid
+    arready : out   std_logic;                     -- Read Address Ready
 
     -- Read Data Channel
-    rid    : out std_logic_vector(3 downto 0);   -- Read ID
-    rdata  : out std_logic_vector(31 downto 0);  -- Read Data
-    rresp  : out std_logic_vector(1 downto 0);   -- Read Response
-    rlast  : out std_logic;                      -- Read Last
-    rvalid : out std_logic;                      -- Read Valid
-    rready : in  std_logic                       -- Read Ready
-    );
-end peripheral_bfm_slave_axi4;
+    rid    : out   std_logic_vector(3 downto 0);  -- Read ID
+    rdata  : out   std_logic_vector(31 downto 0); -- Read Data
+    rresp  : out   std_logic_vector(1 downto 0);  -- Read Response
+    rlast  : out   std_logic;                     -- Read Last
+    rvalid : out   std_logic;                     -- Read Valid
+    rready : in    std_logic                      -- Read Ready
+  );
+end entity peripheral_bfm_slave_axi4;
+
+-- Interface stub with no bus drivers.
 
 architecture rtl of peripheral_bfm_slave_axi4 is
+
 begin
-end rtl;
+
+end architecture rtl;

@@ -41,47 +41,59 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Implement the APB4 interface to the MPI register window.
 
 entity peripheral_mpi_apb4 is
   generic (
+    -- Bus field widths in bits.
     PADDR_SIZE : integer := 32;
     PDATA_SIZE : integer := 32;
 
+    -- Configure the network payload and endpoint buffering.
     NOC_FLIT_WIDTH : integer := 32;
     SIZE           : integer := 16;
     N              : integer := 1
-    );
+  );
   port (
-    clk : in std_logic;
-    rst : in std_logic;
+    -- Clock and reset for synchronous transfers.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-    noc_out_last  : out std_logic_vector(N-1 downto 0);
-    noc_out_valid : out std_logic_vector(N-1 downto 0);
-    noc_out_ready : in  std_logic_vector(N-1 downto 0);
+    -- Transmit flits when valid and ready coincide, with last marking the end of a packet.
+    noc_out_flit  : out   std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+    noc_out_last  : out   std_logic_vector(N - 1 downto 0);
+    noc_out_valid : out   std_logic_vector(N - 1 downto 0);
+    noc_out_ready : in    std_logic_vector(N - 1 downto 0);
 
-    noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-    noc_in_last  : in  std_logic_vector(N-1 downto 0);
-    noc_in_valid : in  std_logic_vector(N-1 downto 0);
-    noc_in_ready : out std_logic_vector(N-1 downto 0);
+    -- Receive flits and their last flags subject to backpressure.
+    noc_in_flit  : in    std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+    noc_in_last  : in    std_logic_vector(N - 1 downto 0);
+    noc_in_valid : in    std_logic_vector(N - 1 downto 0);
+    noc_in_ready : out   std_logic_vector(N - 1 downto 0);
 
-    apb4_psel_i    : in std_logic;
-    apb4_penable_i : in std_logic;
-    apb4_paddr_i   : in std_logic_vector(PADDR_SIZE-1 downto 0);
-    apb4_pwrite_i  : in std_logic;
-    apb4_pwdata_i  : in std_logic_vector(PDATA_SIZE-1 downto 0);
-    apb4_pstrb_i   : in std_logic_vector(PDATA_SIZE/8-1 downto 0);
-    apb4_pprot_i   : in std_logic_vector(2 downto 0);
+    -- APB address and request control.
+    apb4_psel_i    : in    std_logic;
+    apb4_penable_i : in    std_logic;
+    apb4_paddr_i   : in    std_logic_vector(PADDR_SIZE - 1 downto 0);
+    apb4_pwrite_i  : in    std_logic;
+    apb4_pwdata_i  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+    apb4_pstrb_i   : in    std_logic_vector(PDATA_SIZE / 8 - 1 downto 0);
+    apb4_pprot_i   : in    std_logic_vector(2 downto 0);
 
-    apb4_prdata_o  : out std_logic_vector(PDATA_SIZE-1 downto 0);
-    apb4_pready_o  : out std_logic;
-    apb4_pslverr_o : out std_logic;
+    -- APB completion, read data and error response.
+    apb4_prdata_o  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+    apb4_pready_o  : out   std_logic;
+    apb4_pslverr_o : out   std_logic;
 
-    irq : out std_logic
-    );
-end peripheral_mpi_apb4;
+    -- Interrupt indication from the MPI endpoint logic.
+    irq : out   std_logic
+  );
+end entity peripheral_mpi_apb4;
+
+-- Adapt the APB4 signals to the MPI register interface.
 
 architecture rtl of peripheral_mpi_apb4 is
 
@@ -91,36 +103,41 @@ architecture rtl of peripheral_mpi_apb4 is
 
   component peripheral_mpi_buffer
     generic (
+      -- Configure the network payload and endpoint buffering.
       NOC_FLIT_WIDTH : integer := 32;
       SIZE           : integer := 16;
       N              : integer := 1
-      );
+    );
     port (
-      clk : in std_logic;
-      rst : in std_logic;
+      -- Clock and reset for synchronous transfers.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_out_last  : out std_logic_vector(N-1 downto 0);
-      noc_out_valid : out std_logic_vector(N-1 downto 0);
-      noc_out_ready : in  std_logic_vector(N-1 downto 0);
+      -- Transmit flits when valid and ready coincide, with last marking the end of a packet.
+      noc_out_flit  : out   std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_out_last  : out   std_logic_vector(N - 1 downto 0);
+      noc_out_valid : out   std_logic_vector(N - 1 downto 0);
+      noc_out_ready : in    std_logic_vector(N - 1 downto 0);
 
-      noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_in_last  : in  std_logic_vector(N-1 downto 0);
-      noc_in_valid : in  std_logic_vector(N-1 downto 0);
-      noc_in_ready : out std_logic_vector(N-1 downto 0);
+      -- Receive flits and their last flags subject to backpressure.
+      noc_in_flit  : in    std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_in_last  : in    std_logic_vector(N - 1 downto 0);
+      noc_in_valid : in    std_logic_vector(N - 1 downto 0);
+      noc_in_ready : out   std_logic_vector(N - 1 downto 0);
 
       -- Bus side (generic)
-      bus_addr     : in  std_logic_vector(31 downto 0);
-      bus_we       : in  std_logic;
-      bus_en       : in  std_logic;
-      bus_data_in  : in  std_logic_vector(31 downto 0);
-      bus_data_out : out std_logic_vector(31 downto 0);
-      bus_ack      : out std_logic;
-      bus_err      : out std_logic;
+      bus_addr     : in    std_logic_vector(31 downto 0);
+      bus_we       : in    std_logic;
+      bus_en       : in    std_logic;
+      bus_data_in  : in    std_logic_vector(31 downto 0);
+      bus_data_out : out   std_logic_vector(31 downto 0);
+      bus_ack      : out   std_logic;
+      bus_err      : out   std_logic;
 
-      irq : out std_logic
-      );
-  end component;
+      -- Interrupt indication from the MPI endpoint logic.
+      irq : out   std_logic
+    );
+  end component peripheral_mpi_buffer;
 
   ------------------------------------------------------------------------------
   -- Variables
@@ -136,6 +153,7 @@ architecture rtl of peripheral_mpi_apb4 is
   signal bus_err      : std_logic;
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
@@ -148,12 +166,13 @@ begin
   apb4_pready_o  <= bus_ack or bus_err;
   apb4_pslverr_o <= bus_err;
 
-  mpi_buffer : peripheral_mpi_buffer
+  -- Connect the decoded bus transfer to the shared endpoint buffer.
+  u_mpi_buffer : peripheral_mpi_buffer
     generic map (
       NOC_FLIT_WIDTH => NOC_FLIT_WIDTH,
       SIZE           => SIZE,
       N              => N
-      )
+    )
     port map (
       clk => clk,
       rst => rst,
@@ -178,5 +197,6 @@ begin
       bus_err      => bus_err,
 
       irq => irq
-      );
-end rtl;
+    );
+
+end architecture rtl;

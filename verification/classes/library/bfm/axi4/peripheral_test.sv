@@ -38,18 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Reset the AXI4 bus and start the class-based test.
 module peripheral_test (
+  // Bus interface passed to the environment.
   peripheral_design_if vif
 );
+  // Test environment shared by the stimulus and checking threads.
   peripheral_environment environment;
 
-  initial begin
+  // Create the environment and reset the bus before applying stimulus.
+  initial begin : p_run_test
     environment = new(vif);
     apply_reset();
     environment.agent.generator.count = 8;
     environment.run();
   end
 
+  // Hold reset while driving the bus to its idle state.
   task apply_reset();
     vif.aresetn  = 1'b0;
     vif.awid     = 4'd0;
@@ -81,7 +86,7 @@ module peripheral_test (
     vif.arvalid  = 1'b0;
     vif.rready   = 1'b0;
     repeat (3) @(negedge vif.aclk);
-    vif.aresetn  = 1'b1;
+    vif.aresetn = 1'b1;
     @(negedge vif.aclk);
   endtask
 endmodule

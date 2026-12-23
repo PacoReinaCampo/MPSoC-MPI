@@ -43,33 +43,45 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
+// Connect the APB design to the UVM test environment.
+module peripheral_uvm_tb;
+  // Clock shared by the interface and design under test.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_design_if u_vif (.clk(clk));
 
-  peripheral_design dut (
-    .clk           (vif.clk),
-    .rst           (vif.rst),
-    .apb4_psel_i   (vif.apb4_psel_i),
-    .apb4_penable_i(vif.apb4_penable_i),
-    .apb4_paddr_i  (vif.apb4_paddr_i),
-    .apb4_pwrite_i (vif.apb4_pwrite_i),
-    .apb4_pwdata_i (vif.apb4_pwdata_i),
-    .apb4_pstrb_i  (vif.apb4_pstrb_i),
-    .apb4_pprot_i  (vif.apb4_pprot_i),
-    .apb4_prdata_o (vif.apb4_prdata_o),
-    .apb4_pready_o (vif.apb4_pready_o),
-    .apb4_pslverr_o(vif.apb4_pslverr_o),
-    .irq           (vif.irq)
+  // Connect the design to the signals driven and sampled by the test.
+  peripheral_design u_dut (
+    .clk           (u_vif.clk),
+    .rst           (u_vif.rst),
+    .apb4_psel_i   (u_vif.apb4_psel_i),
+    .apb4_penable_i(u_vif.apb4_penable_i),
+    .apb4_paddr_i  (u_vif.apb4_paddr_i),
+    .apb4_pwrite_i (u_vif.apb4_pwrite_i),
+    .apb4_pwdata_i (u_vif.apb4_pwdata_i),
+    .apb4_pstrb_i  (u_vif.apb4_pstrb_i),
+    .apb4_pprot_i  (u_vif.apb4_pprot_i),
+    .apb4_prdata_o (u_vif.apb4_prdata_o),
+    .apb4_pready_o (u_vif.apb4_pready_o),
+    .apb4_pslverr_o(u_vif.apb4_pslverr_o),
+    .irq           (u_vif.irq)
   );
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Publish the interface before starting the registered test.
+  initial begin : p_run_test
+    // Scope the shared interface configuration to the UVM root.
+    uvm_root root_handle;
+    root_handle = uvm_root::get();
+    // Share the interface with all matching components through the configuration database.
+    uvm_config_db#(virtual peripheral_design_if)::set(root_handle, "*", "vif", u_vif);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

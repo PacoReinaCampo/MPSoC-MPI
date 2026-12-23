@@ -38,22 +38,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive AXI4 transfers from queued requests.
 class peripheral_driver;
+  // Virtual interface used to access the AXI4 signals.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) gen2drv;
   mailbox #(peripheral_transaction) drv2mon;
 
-  function new(
-    virtual peripheral_design_if vif,
-    mailbox #(peripheral_transaction) gen2drv,
-    mailbox #(peripheral_transaction) drv2mon
-  );
+  // Connect the interface and transaction channels used by this component.
+  function new(input virtual peripheral_design_if vif,  // Shared interface handle.
+               input mailbox#(peripheral_transaction) gen2drv,  // Requests from the generator.
+               input mailbox#(peripheral_transaction) drv2mon  // Transfers completed by the driver.
+                 );
     this.vif     = vif;
     this.gen2drv = gen2drv;
     this.drv2mon = drv2mon;
   endfunction
 
-  task run(int count);
+  // Drive queued requests in order, waiting for each transfer to finish.
+  task run(
+  // Number of transfers to process.
+           input int count);
+    // Current transfer and its response.
     peripheral_transaction tr;
     for (int i = 0; i < count; i++) begin
       gen2drv.get(tr);

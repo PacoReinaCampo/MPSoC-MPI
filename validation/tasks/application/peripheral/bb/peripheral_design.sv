@@ -40,12 +40,15 @@
 
 import peripheral_bb_pkg::*;
 
+// Connect the BackBone test interface to the MPI peripheral.
 module peripheral_design #(
+  // Base address of the memory-mapped window.
   parameter [14:0] BASE_ADDR      = BB_BASE_ADDR,
   parameter        NOC_FLIT_WIDTH = 32,
   parameter        SIZE           = 16,
   parameter        N              = 1
 ) (
+  // BackBone read data and completion signals.
   output logic [BB_DATA_WIDTH-1:0] per_dout,
   output logic                     irq,
   input  logic                     mclk,
@@ -56,17 +59,19 @@ module peripheral_design #(
   input  logic                     puc_rst
 );
 
+  // Return outgoing packet data to the receive path for loopback checks.
   logic [N*NOC_FLIT_WIDTH-1:0] noc_loop_flit;
   logic [N               -1:0] noc_loop_last;
   logic [N               -1:0] noc_loop_valid;
   logic [N               -1:0] noc_loop_ready;
 
+  // Route the stimulus to the selected design and collect its outputs.
   peripheral_mpi_bb #(
     .BASE_ADDR     (BASE_ADDR),
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
     .SIZE          (SIZE),
     .N             (N)
-  ) dut (
+  ) u_dut (
     .mclk   (mclk),
     .puc_rst(puc_rst),
 

@@ -42,42 +42,51 @@
 
 import peripheral_tl_pkg::*;
 
-module peripheral_testbench;
+// Connect the TileLink design to the class-based test environment.
+module peripheral_tb;
+  // Clock shared by the interface and design under test.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_design_if u_vif (.clk(clk));
 
-  peripheral_design dut (
-    .clk      (vif.clk),
-    .rst_n    (vif.rst_n),
-    .a_valid  (vif.a_valid),
-    .a_ready  (vif.a_ready),
-    .a_opcode (vif.a_opcode),
-    .a_param  (vif.a_param),
-    .a_size   (vif.a_size),
-    .a_source (vif.a_source),
-    .a_address(vif.a_address),
-    .a_mask   (vif.a_mask),
-    .a_data   (vif.a_data),
-    .a_corrupt(vif.a_corrupt),
-    .d_valid  (vif.d_valid),
-    .d_ready  (vif.d_ready),
-    .d_opcode (vif.d_opcode),
-    .d_param  (vif.d_param),
-    .d_size   (vif.d_size),
-    .d_source (vif.d_source),
-    .d_sink   (vif.d_sink),
-    .d_denied (vif.d_denied),
-    .d_data   (vif.d_data),
-    .d_corrupt(vif.d_corrupt)
+  // Connect the design to the signals driven and sampled by the test.
+  peripheral_design u_dut (
+    .clk      (u_vif.clk),
+    .rst_n    (u_vif.rst_n),
+    .a_valid  (u_vif.a_valid),
+    .a_ready  (u_vif.a_ready),
+    .a_opcode (u_vif.a_opcode),
+    .a_param  (u_vif.a_param),
+    .a_size   (u_vif.a_size),
+    .a_source (u_vif.a_source),
+    .a_address(u_vif.a_address),
+    .a_mask   (u_vif.a_mask),
+    .a_data   (u_vif.a_data),
+    .a_corrupt(u_vif.a_corrupt),
+    .d_valid  (u_vif.d_valid),
+    .d_ready  (u_vif.d_ready),
+    .d_opcode (u_vif.d_opcode),
+    .d_param  (u_vif.d_param),
+    .d_size   (u_vif.d_size),
+    .d_source (u_vif.d_source),
+    .d_sink   (u_vif.d_sink),
+    .d_denied (u_vif.d_denied),
+    .d_data   (u_vif.d_data),
+    .d_corrupt(u_vif.d_corrupt)
   );
 
-  peripheral_test t1 (vif);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_test u_test (.vif(u_vif));
 
-  initial begin
+  // Trace the testbench hierarchy from the start of simulation.
+  initial begin : p_trace
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

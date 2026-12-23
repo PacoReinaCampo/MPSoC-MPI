@@ -40,9 +40,12 @@
 
 import peripheral_tl_pkg::*;
 
+// Drive TileLink accesses and check the observed responses.
 interface peripheral_design_if (
+  // TileLink clock used by the driver tasks.
   input logic clk
 );
+  // Reset and TileLink transfer signals driven or sampled by the testbench.
   logic        rst;
   logic [ 2:0] tl_a_opcode_i;
   logic [ 2:0] tl_a_param_i;
@@ -66,9 +69,10 @@ interface peripheral_design_if (
   logic        tl_d_ready_i;
   logic        irq;
 
+  // Drive the reset interval with the request lines idle.
   task automatic reset_bus;
     rst            = 1'b1;
-    tl_a_opcode_i  = TL_A_GET;
+    tl_a_opcode_i  = OPCODE_TL_A_GET;
     tl_a_param_i   = 3'b000;
     tl_a_size_i    = 2'd2;
     tl_a_source_i  = 8'h00;
@@ -83,15 +87,14 @@ interface peripheral_design_if (
     @(negedge clk);
   endtask
 
-  task automatic bus_xfer(
-    input  logic        we,
-    input  logic [31:0] addr,
-    input  logic [31:0] wdata,
-    output logic [31:0] rdata,
-    output logic        err
-  );
+  // Drive one request until the bus returns a response.
+  task automatic bus_xfer(input logic we,  // Write enable.
+                          input logic [31:0] addr,  // Address of the transfer.
+                          input logic [31:0] wdata,  // Write payload.
+                          output logic [31:0] rdata,  // Sampled read data.
+                          output logic err  /* Reported error indication. */);
     @(negedge clk);
-    tl_a_opcode_i  = we ? TL_A_PUT_FULL_DATA : TL_A_GET;
+    tl_a_opcode_i  = we ? OPCODE_TL_A_PUT_FULL_DATA : OPCODE_TL_A_GET;
     tl_a_size_i    = 2'd2;
     tl_a_source_i  = 8'h5A;
     tl_a_address_i = addr;
@@ -102,7 +105,7 @@ interface peripheral_design_if (
     tl_d_ready_i   = 1'b1;
     @(posedge clk);
     @(negedge clk);
-    tl_a_valid_i   = 1'b0;
+    tl_a_valid_i = 1'b0;
     while (!tl_d_valid_o) @(posedge clk);
     #1;
     err   = tl_d_denied_o;
@@ -110,24 +113,27 @@ interface peripheral_design_if (
     @(posedge clk);
   endtask
 
-  task automatic check_op(
-    input logic        we,
-    input logic [31:0] addr,
-    input logic [31:0] wdata,
-    input logic [31:0] exp_data,
-    input logic        exp_err
-  );
+  // Compare the bus response with the expected transaction outcome.
+  task automatic check_op(input logic we,  // Write enable.
+                          input logic [31:0] addr,  // Address of the transfer.
+                          input logic [31:0] wdata,  // Write payload.
+                          input logic [31:0] exp_data,  // Expected read payload.
+                          input logic exp_err  /* Expected error flag. */);
+    // Captured bus read data.
     logic [31:0] rdata;
     logic        err;
     bus_xfer(we, addr, wdata, rdata, err);
-    if (err !== exp_err)
-      $fatal(1, "MPI TL err mismatch at %h: got %b expected %b", addr, err, exp_err);
+    if (err !== exp_err) $fatal(1, "MPI TL err mismatch at %h: got %b expected %b", addr, err, exp_err);
     if (!we && !exp_err && (rdata !== exp_data))
       $fatal(1, "MPI TL rdata mismatch at %h: got %h expected %h", addr, rdata, exp_data);
   endtask
 
-  task automatic run;
-    reset_bus();
+  // Exercise bus accesses and check each expected response.
+  task automatic run();
+    begin : blk_reset
+      // Establish idle bus levels before checking register accesses.
+      reset_bus();
+    end
     // 1. Read module count N=1
     check_op(1'b0, 32'h00000000, 32'h0, 32'h00000001, 1'b0);
     // 2. Enable endpoint 0 & check status

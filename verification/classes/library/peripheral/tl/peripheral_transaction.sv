@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Carry the bus operation, reference data and delay after completion.
 class peripheral_transaction;
+  // Access direction, payload, expected response and post-transfer delay.
   logic        we;
   logic [31:0] addr;
   logic [31:0] wdata;
@@ -48,14 +50,14 @@ class peripheral_transaction;
   logic        exp_err;
   int          post_delay;
 
-  function new(
-    logic        we         = 1'b0,
-    logic [31:0] addr       = 32'h0,
-    logic [31:0] wdata      = 32'h0,
-    logic [31:0] exp_data   = 32'h0,
-    logic        exp_err    = 1'b0,
-    int          post_delay = 0
-  );
+  // Initialize the operation and its expected return values.
+  function new(input logic we = 1'b0,  // Write control for this operation.
+               input logic [31:0] addr = 32'h0,  // Target bus address.
+               input logic [31:0] wdata = 32'h0,  // Payload supplied on writes.
+               input logic [31:0] exp_data = 32'h0,  // Expected readback value.
+               input logic exp_err = 1'b0,  // Expected error status.
+               input int post_delay = 0  // Idle cycles after completion.
+                 );
     this.we         = we;
     this.addr       = addr;
     this.wdata      = wdata;

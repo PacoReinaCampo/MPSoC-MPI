@@ -45,10 +45,10 @@
 all: build simulate
 
 build:
-	xelab peripheral_uvm_testbench -prj system.prj -i ../../../../../../../verification/uvm/library/peripheral/wb -L uvm
+	xelab peripheral_uvm_tb -prj system.prj -i ../../../../../../../verification/uvm/library/peripheral/wb -L uvm
 
 simulate:
-	xsim -R peripheral_uvm_testbench
+	xsim -R peripheral_uvm_tb
 
 clean:
 	rm -rf *.dir *.jou *.log *.pb *.vcd *.wdb .Xil

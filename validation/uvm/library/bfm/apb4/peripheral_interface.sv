@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the APB clock and transfer signals between test components.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic pclk
 );
+  // APB request and response signals shared with the DUT.
   logic                  presetn;
   logic [PADDR_SIZE-1:0] paddr;
   logic [           2:0] pprot;

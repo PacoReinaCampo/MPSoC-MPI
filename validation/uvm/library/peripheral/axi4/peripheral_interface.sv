@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the AXI4 clock and transfer signals between test components.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic clk
 );
+  // AXI4 request and response signals shared with the DUT.
   logic        rst;
   logic [31:0] axi4_awaddr_i;
   logic [ 2:0] axi4_awprot_i;
@@ -63,6 +66,7 @@ interface peripheral_design_if (
   logic        axi4_rready_i;
   logic        irq;
 
+  // Initialize request signals and release reset on a falling clock edge.
   task automatic reset_bus;
     rst            = 1'b1;
     axi4_awaddr_i  = 32'h0;
@@ -81,13 +85,13 @@ interface peripheral_design_if (
     @(negedge clk);
   endtask
 
-  task automatic bus_xfer(
-    input  logic        we,
-    input  logic [31:0] addr,
-    input  logic [31:0] wdata,
-    output logic [31:0] rdata,
-    output logic        err
-  );
+  // Issue one AXI4 operation and sample the response.
+  task automatic bus_xfer(input logic we,  // Write control for this operation.
+                          input logic [31:0] addr,  // Target bus address.
+                          input logic [31:0] wdata,  // Payload supplied on writes.
+                          output logic [31:0] rdata,  // Captured read response.
+                          output logic err  // Error reported by the target.
+                            );
     if (we) begin
       @(negedge clk);
       axi4_awaddr_i  = addr;
@@ -121,7 +125,10 @@ interface peripheral_design_if (
     end
   endtask
 
-  task automatic wait_cycles(input int n);
+  // Count rising clock edges between transfers.
+  task automatic wait_cycles(
+  // Number of rising edges to wait.
+                             input int n);
     repeat (n) @(posedge clk);
   endtask
 endinterface

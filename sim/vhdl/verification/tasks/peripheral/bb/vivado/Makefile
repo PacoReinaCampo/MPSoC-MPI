@@ -45,10 +45,10 @@
 all: build simulate
 
 build:
-	xelab peripheral_testbench -prj system.prj -i ../../../../../../../verification/tasks/library/peripheral/bb
+	xelab peripheral_tb -prj system.prj -i ../../../../../../../verification/tasks/library/peripheral/bb
 
 simulate:
-	xsim -R peripheral_testbench
+	xsim -R peripheral_tb
 
 clean:
 	rm -rf *.dir *.jou *.log *.pb *.vcd *.wdb .Xil

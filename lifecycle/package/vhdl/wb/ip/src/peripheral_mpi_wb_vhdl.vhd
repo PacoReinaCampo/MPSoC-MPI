@@ -41,59 +41,65 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Expose the packaged Wishbone interface of the MPI peripheral.
 
 entity peripheral_mpi_wb_vhdl is
   port (
     -- Common and peripheral signals
-    clk                       : in  std_logic;
-    rst                       : in  std_logic;
-    noc_out_flit              : out std_logic_vector(31 downto 0);
-    noc_out_last              : out std_logic_vector(0 downto 0);
-    noc_out_valid             : out std_logic_vector(0 downto 0);
-    noc_out_ready             : in  std_logic_vector(0 downto 0);
-    noc_in_flit               : in  std_logic_vector(31 downto 0);
-    noc_in_last               : in  std_logic_vector(0 downto 0);
-    noc_in_valid              : in  std_logic_vector(0 downto 0);
-    noc_in_ready              : out std_logic_vector(0 downto 0);
-    irq                       : out std_logic;
+    clk           : in    std_logic;
+    rst           : in    std_logic;
+    noc_out_flit  : out   std_logic_vector(31 downto 0);
+    noc_out_last  : out   std_logic_vector(0 downto 0);
+    noc_out_valid : out   std_logic_vector(0 downto 0);
+    noc_out_ready : in    std_logic_vector(0 downto 0);
+    noc_in_flit   : in    std_logic_vector(31 downto 0);
+    noc_in_last   : in    std_logic_vector(0 downto 0);
+    noc_in_valid  : in    std_logic_vector(0 downto 0);
+    noc_in_ready  : out   std_logic_vector(0 downto 0);
+    irq           : out   std_logic;
 
     -- Wishbone slave interface
-    s_wb_adr                  : in  std_logic_vector(31 downto 0);
-    s_wb_we                   : in  std_logic;
-    s_wb_cyc                  : in  std_logic;
-    s_wb_stb                  : in  std_logic;
-    s_wb_dat_mosi             : in  std_logic_vector(31 downto 0);
-    s_wb_dat_miso             : out std_logic_vector(31 downto 0);
-    s_wb_ack                  : out std_logic;
-    s_wb_err                  : out std_logic
+    s_wb_adr      : in    std_logic_vector(31 downto 0);
+    s_wb_we       : in    std_logic;
+    s_wb_cyc      : in    std_logic;
+    s_wb_stb      : in    std_logic;
+    s_wb_dat_mosi : in    std_logic_vector(31 downto 0);
+    s_wb_dat_miso : out   std_logic_vector(31 downto 0);
+    s_wb_ack      : out   std_logic;
+    s_wb_err      : out   std_logic
   );
 end entity peripheral_mpi_wb_vhdl;
 
+-- Adapt the Wishbone signals to the MPI register interface.
+
 architecture rtl of peripheral_mpi_wb_vhdl is
+
 begin
 
+  -- Bind the packaged interface to the MPI peripheral.
   u_peripheral : entity work.peripheral_mpi_wb
     port map (
-      clk                       => clk,
-      rst                       => rst,
-      noc_out_flit              => noc_out_flit,
-      noc_out_last              => noc_out_last,
-      noc_out_valid             => noc_out_valid,
-      noc_out_ready             => noc_out_ready,
-      noc_in_flit               => noc_in_flit,
-      noc_in_last               => noc_in_last,
-      noc_in_valid              => noc_in_valid,
-      noc_in_ready              => noc_in_ready,
-      wb_adr_i                  => s_wb_adr,
-      wb_we_i                   => s_wb_we,
-      wb_cyc_i                  => s_wb_cyc,
-      wb_stb_i                  => s_wb_stb,
-      wb_dat_i                  => s_wb_dat_mosi,
-      wb_dat_o                  => s_wb_dat_miso,
-      wb_ack_o                  => s_wb_ack,
-      wb_err_o                  => s_wb_err,
-      irq                       => irq
+      clk           => clk,
+      rst           => rst,
+      noc_out_flit  => noc_out_flit,
+      noc_out_last  => noc_out_last,
+      noc_out_valid => noc_out_valid,
+      noc_out_ready => noc_out_ready,
+      noc_in_flit   => noc_in_flit,
+      noc_in_last   => noc_in_last,
+      noc_in_valid  => noc_in_valid,
+      noc_in_ready  => noc_in_ready,
+      wb_adr_i      => s_wb_adr,
+      wb_we_i       => s_wb_we,
+      wb_cyc_i      => s_wb_cyc,
+      wb_stb_i      => s_wb_stb,
+      wb_dat_i      => s_wb_dat_mosi,
+      wb_dat_o      => s_wb_dat_miso,
+      wb_ack_o      => s_wb_ack,
+      wb_err_o      => s_wb_err,
+      irq           => irq
     );
 
 end architecture rtl;

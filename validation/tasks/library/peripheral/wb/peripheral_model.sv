@@ -40,9 +40,12 @@
 
 import peripheral_wb_pkg::*;
 
+// Drive Wishbone accesses and check the observed responses.
 interface peripheral_design_if (
+  // Wishbone clock used by the driver tasks.
   input logic clk
 );
+  // Reset and Wishbone transfer signals driven or sampled by the testbench.
   logic        rst;
   logic [31:0] wb_adr_i;
   logic        wb_we_i;
@@ -54,6 +57,7 @@ interface peripheral_design_if (
   logic        wb_err_o;
   logic        irq;
 
+  // Drive the reset interval with the request lines idle.
   task automatic reset_bus;
     rst      = 1'b1;
     wb_adr_i = 32'h0;
@@ -66,13 +70,12 @@ interface peripheral_design_if (
     @(negedge clk);
   endtask
 
-  task automatic bus_xfer(
-    input  logic        we,
-    input  logic [31:0] addr,
-    input  logic [31:0] wdata,
-    output logic [31:0] rdata,
-    output logic        err
-  );
+  // Drive one request until the bus returns a response.
+  task automatic bus_xfer(input logic we,  // Write enable.
+                          input logic [31:0] addr,  // Address of the transfer.
+                          input logic [31:0] wdata,  // Write payload.
+                          output logic [31:0] rdata,  // Sampled read data.
+                          output logic err  /* Reported error indication. */);
     @(negedge clk);
     wb_adr_i = addr;
     wb_dat_i = wdata;
@@ -80,7 +83,10 @@ interface peripheral_design_if (
     wb_cyc_i = 1'b1;
     wb_stb_i = 1'b1;
     #1;
-    while (!wb_ack_o && !wb_err_o) begin @(posedge clk); #1; end
+    while (!wb_ack_o && !wb_err_o) begin
+      @(posedge clk);
+      #1;
+    end
     err   = wb_err_o;
     rdata = wb_dat_o;
     @(posedge clk);
@@ -89,24 +95,27 @@ interface peripheral_design_if (
     wb_stb_i = 1'b0;
   endtask
 
-  task automatic check_op(
-    input logic        we,
-    input logic [31:0] addr,
-    input logic [31:0] wdata,
-    input logic [31:0] exp_data,
-    input logic        exp_err
-  );
+  // Compare the bus response with the expected transaction outcome.
+  task automatic check_op(input logic we,  // Write enable.
+                          input logic [31:0] addr,  // Address of the transfer.
+                          input logic [31:0] wdata,  // Write payload.
+                          input logic [31:0] exp_data,  // Expected read payload.
+                          input logic exp_err  /* Expected error flag. */);
+    // Captured bus read data.
     logic [31:0] rdata;
     logic        err;
     bus_xfer(we, addr, wdata, rdata, err);
-    if (err !== exp_err)
-      $fatal(1, "MPI WB err mismatch at %h: got %b expected %b", addr, err, exp_err);
+    if (err !== exp_err) $fatal(1, "MPI WB err mismatch at %h: got %b expected %b", addr, err, exp_err);
     if (!we && !exp_err && (rdata !== exp_data))
       $fatal(1, "MPI WB rdata mismatch at %h: got %h expected %h", addr, rdata, exp_data);
   endtask
 
-  task automatic run;
-    reset_bus();
+  // Exercise bus accesses and check each expected response.
+  task automatic run();
+    begin : blk_reset
+      // Establish idle bus levels before checking register accesses.
+      reset_bus();
+    end
     // 1. Read module count N=1
     check_op(1'b0, 32'h00000000, 32'h0, 32'h00000001, 1'b0);
     // 2. Enable endpoint 0 & check status

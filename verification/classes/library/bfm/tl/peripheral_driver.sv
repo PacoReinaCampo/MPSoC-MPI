@@ -38,39 +38,47 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive TileLink transfers from queued requests.
 class peripheral_driver;
+  // Virtual interface used to access the TileLink signals.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Connect the interface and transaction channels used by this component.
+  function new(input mailbox#(peripheral_transaction) generator_to_driver,  // Requests from the generator.
+               input virtual peripheral_design_if vif  // Shared interface handle.
+                 );
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive queued requests in order, waiting for each transfer to finish.
   task run();
+    // Current transfer and its response.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
       @(negedge vif.clk);
-      vif.a_valid   = 1'b1;
-      vif.a_opcode  = tr.is_write ? ((tr.strb == 4'b1111) ? TL_A_PUT_FULL_DATA : TL_A_PUT_PARTIAL_DATA) : TL_A_GET;
-      vif.a_param   = 3'd0;
-      vif.a_size    = 2'd2;
-      vif.a_source  = tr.addr[5:2];
+      vif.a_valid = 1'b1;
+      vif.a_opcode = tr.is_write ? ((tr.strb == 4'b1111) ? OPCODE_TL_A_PUT_FULL_DATA : OPCODE_TL_A_PUT_PARTIAL_DATA) :
+        OPCODE_TL_A_GET;
+      vif.a_param = 3'd0;
+      vif.a_size = 2'd2;
+      vif.a_source = tr.addr[5:2];
       vif.a_address = tr.addr;
-      vif.a_mask    = tr.is_write ? tr.strb : 4'b1111;
-      vif.a_data    = tr.wdata;
+      vif.a_mask = tr.is_write ? tr.strb : 4'b1111;
+      vif.a_data = tr.wdata;
       vif.a_corrupt = 1'b0;
-      vif.d_ready   = 1'b1;
+      vif.d_ready = 1'b1;
       @(posedge vif.clk);
       while (vif.a_ready !== 1'b1) @(posedge vif.clk);
 
       @(negedge vif.clk);
-      vif.a_valid   = 1'b0;
+      vif.a_valid = 1'b0;
       @(posedge vif.clk);
       while (vif.d_valid !== 1'b1) @(posedge vif.clk);
       @(negedge vif.clk);
-      vif.d_ready   = 1'b0;
+      vif.d_ready = 1'b0;
     end
   endtask
 endclass

@@ -38,21 +38,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Group the driver and monitor with the stimulus source.
 class peripheral_agent;
+  // Driver and monitor handles for the active interface.
   peripheral_driver    driver;
   peripheral_monitor   monitor;
   peripheral_generator generator;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(virtual peripheral_design_if vif, mailbox #(peripheral_transaction) monitor_to_scoreboard);
+  // Connect the interface and transaction channels used by this component.
+  function new(input virtual peripheral_design_if vif,  // Shared interface handle.
+               input mailbox#(peripheral_transaction) monitor_to_scoreboard  // Observations sent to the checker.
+                 );
     generator_to_driver = new();
-    driver    = new(generator_to_driver, vif);
-    monitor   = new(monitor_to_scoreboard, vif);
-    generator = new(generator_to_driver);
+    driver              = new(generator_to_driver, vif);
+    monitor             = new(monitor_to_scoreboard, vif);
+    generator           = new(generator_to_driver);
   endfunction
 
+  // Start stimulus, drive and observation threads together.
   task run();
-    fork
+    // Run the driver and monitor alongside request generation.
+    fork : blk_run_agent
       driver.run();
       monitor.run();
       generator.run();

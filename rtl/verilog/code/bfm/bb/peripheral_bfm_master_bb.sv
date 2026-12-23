@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the BackBone master pinout without a behavioral implementation.
 module peripheral_bfm_master_bb #(
+  // BackBone bus dimensions and interface configuration.
   parameter AW = 14,
   parameter DW = 16,
   parameter WW = 2
@@ -48,11 +50,12 @@ module peripheral_bfm_master_bb #(
   input wire puc_rst,
 
   // BackBone Bus Master Interface
-  output reg  [AW-1:0] per_addr,
-  output reg  [DW-1:0] per_din,
-  output reg           per_en,
-  output reg  [WW-1:0] per_we,
+  output reg [AW-1:0] per_addr,
+  output reg [DW-1:0] per_din,
+  output reg          per_en,
+  output reg [WW-1:0] per_we,
 
-  input  wire [DW-1:0] per_dout
+  // BackBone address, data and transfer controls.
+  input wire [DW-1:0] per_dout
 );
 endmodule  // peripheral_bfm_master_bb

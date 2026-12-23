@@ -40,33 +40,43 @@
 
 import peripheral_apb4_pkg::*;
 
+// Model the APB4 target for bus transfer tests.
 module peripheral_design #(
+  // Number of addressable storage words.
   parameter MEM_DEPTH = 64
 ) (
-  input  logic                  pclk,
-  input  logic                  presetn,
+  // APB4 clock and bus interface signals.
+  input logic pclk,
+  input logic presetn,
 
-  input  logic [PADDR_SIZE-1:0] paddr,
-  input  logic [           2:0] pprot,
-  input  logic                  psel,
-  input  logic                  penable,
-  input  logic                  pwrite,
-  input  logic [PDATA_SIZE-1:0] pwdata,
-  input  logic [PSTRB_SIZE-1:0] pstrb,
+  // APB4 address, data and transfer controls.
+  input logic [PADDR_SIZE-1:0] paddr,
+  input logic [           2:0] pprot,
+  input logic                  psel,
+  input logic                  penable,
+  input logic                  pwrite,
+  input logic [PDATA_SIZE-1:0] pwdata,
+  input logic [PSTRB_SIZE-1:0] pstrb,
 
+  // APB4 read data and completion signals.
   output logic                  pready,
   output logic [PDATA_SIZE-1:0] prdata,
   output logic                  pslverr
 );
 
-  logic [PDATA_SIZE-1:0] memory [0:MEM_DEPTH-1];
+  // Bus-addressable storage and registered transfer controls.
+  logic [PDATA_SIZE-1:0] memory[0:MEM_DEPTH-1];
 
+  // Address bits selecting the target word.
   wire [5:0] word_idx = paddr[7:2];
   wire       addr_oob = (paddr[PADDR_SIZE-1:8] != '0);
 
-  integer i, b;
+  // Loop counters for memory initialization and access.
+  integer i;
+  integer b;
 
-  always @(posedge pclk or negedge presetn) begin
+  // Advance the bus target and apply accepted accesses on the rising clock edge.
+  always @(posedge pclk or negedge presetn) begin : p_service_bus
     if (!presetn) begin
       for (i = 0; i < MEM_DEPTH; i = i + 1) begin
         memory[i] <= '0;
@@ -87,7 +97,7 @@ module peripheral_design #(
         if (pwrite && !addr_oob) begin
           for (b = 0; b < PSTRB_SIZE; b = b + 1) begin
             if (pstrb[b]) begin
-              memory[word_idx][8*b +: 8] <= pwdata[8*b +: 8];
+              memory[word_idx][8*b+:8] <= pwdata[8*b+:8];
             end
           end
         end

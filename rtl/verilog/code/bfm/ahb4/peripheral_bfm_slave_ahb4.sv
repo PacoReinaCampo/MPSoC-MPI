@@ -38,27 +38,30 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the AHB4 slave pinout without a behavioral implementation.
 module peripheral_bfm_slave_ahb4 #(
+  // AHB4 bus dimensions and interface configuration.
   parameter HADDR_SIZE = 32,
   parameter HDATA_SIZE = 32
 ) (
   // Global Signals
-  input wire HCLK,
-  input wire HRESETn,
+  input wire hclk,
+  input wire hreset_n,
 
   // AHB-Lite Slave Interface
-  input wire                  HSEL,
-  input wire [HADDR_SIZE-1:0] HADDR,
-  input wire [HDATA_SIZE-1:0] HWDATA,
-  input wire                  HWRITE,
-  input wire [           2:0] HSIZE,
-  input wire [           2:0] HBURST,
-  input wire [           3:0] HPROT,
-  input wire [           1:0] HTRANS,
-  input wire                  HMASTLOCK,
+  input wire                  hsel,
+  input wire [HADDR_SIZE-1:0] haddr,
+  input wire [HDATA_SIZE-1:0] hwdata,
+  input wire                  hwrite,
+  input wire [           2:0] hsize,
+  input wire [           2:0] hburst,
+  input wire [           3:0] hprot,
+  input wire [           1:0] htrans,
+  input wire                  hmastlock,
 
-  output reg [HDATA_SIZE-1:0] HRDATA,
-  output reg                  HREADY,
-  output reg                  HRESP
+  // AHB4 read data and completion signals.
+  output reg [HDATA_SIZE-1:0] hrdata,
+  output reg                  hready,
+  output reg                  hresp
 );
 endmodule  // peripheral_bfm_slave_ahb4

@@ -41,63 +41,69 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Expose the packaged APB4 interface of the MPI peripheral.
 
 entity peripheral_mpi_apb4_vhdl is
   port (
     -- Common and peripheral signals
-    clk                       : in  std_logic;
-    rst                       : in  std_logic;
-    noc_out_flit              : out std_logic_vector(31 downto 0);
-    noc_out_last              : out std_logic_vector(0 downto 0);
-    noc_out_valid             : out std_logic_vector(0 downto 0);
-    noc_out_ready             : in  std_logic_vector(0 downto 0);
-    noc_in_flit               : in  std_logic_vector(31 downto 0);
-    noc_in_last               : in  std_logic_vector(0 downto 0);
-    noc_in_valid              : in  std_logic_vector(0 downto 0);
-    noc_in_ready              : out std_logic_vector(0 downto 0);
-    irq                       : out std_logic;
+    clk           : in    std_logic;
+    rst           : in    std_logic;
+    noc_out_flit  : out   std_logic_vector(31 downto 0);
+    noc_out_last  : out   std_logic_vector(0 downto 0);
+    noc_out_valid : out   std_logic_vector(0 downto 0);
+    noc_out_ready : in    std_logic_vector(0 downto 0);
+    noc_in_flit   : in    std_logic_vector(31 downto 0);
+    noc_in_last   : in    std_logic_vector(0 downto 0);
+    noc_in_valid  : in    std_logic_vector(0 downto 0);
+    noc_in_ready  : out   std_logic_vector(0 downto 0);
+    irq           : out   std_logic;
 
     -- APB4 slave interface
-    s_apb4_psel               : in  std_logic;
-    s_apb4_penable            : in  std_logic;
-    s_apb4_paddr              : in  std_logic_vector(31 downto 0);
-    s_apb4_pwrite             : in  std_logic;
-    s_apb4_pwdata             : in  std_logic_vector(31 downto 0);
-    s_apb4_pstrb              : in  std_logic_vector(3 downto 0);
-    s_apb4_pprot              : in  std_logic_vector(2 downto 0);
-    s_apb4_prdata             : out std_logic_vector(31 downto 0);
-    s_apb4_pready             : out std_logic;
-    s_apb4_pslverr            : out std_logic
+    s_apb4_psel    : in    std_logic;
+    s_apb4_penable : in    std_logic;
+    s_apb4_paddr   : in    std_logic_vector(31 downto 0);
+    s_apb4_pwrite  : in    std_logic;
+    s_apb4_pwdata  : in    std_logic_vector(31 downto 0);
+    s_apb4_pstrb   : in    std_logic_vector(3 downto 0);
+    s_apb4_pprot   : in    std_logic_vector(2 downto 0);
+    s_apb4_prdata  : out   std_logic_vector(31 downto 0);
+    s_apb4_pready  : out   std_logic;
+    s_apb4_pslverr : out   std_logic
   );
 end entity peripheral_mpi_apb4_vhdl;
 
+-- Adapt the APB4 signals to the MPI register interface.
+
 architecture rtl of peripheral_mpi_apb4_vhdl is
+
 begin
 
+  -- Bind the packaged interface to the MPI peripheral.
   u_peripheral : entity work.peripheral_mpi_apb4
     port map (
-      clk                       => clk,
-      rst                       => rst,
-      noc_out_flit              => noc_out_flit,
-      noc_out_last              => noc_out_last,
-      noc_out_valid             => noc_out_valid,
-      noc_out_ready             => noc_out_ready,
-      noc_in_flit               => noc_in_flit,
-      noc_in_last               => noc_in_last,
-      noc_in_valid              => noc_in_valid,
-      noc_in_ready              => noc_in_ready,
-      apb4_psel_i               => s_apb4_psel,
-      apb4_penable_i            => s_apb4_penable,
-      apb4_paddr_i              => s_apb4_paddr,
-      apb4_pwrite_i             => s_apb4_pwrite,
-      apb4_pwdata_i             => s_apb4_pwdata,
-      apb4_pstrb_i              => s_apb4_pstrb,
-      apb4_pprot_i              => s_apb4_pprot,
-      apb4_prdata_o             => s_apb4_prdata,
-      apb4_pready_o             => s_apb4_pready,
-      apb4_pslverr_o            => s_apb4_pslverr,
-      irq                       => irq
+      clk            => clk,
+      rst            => rst,
+      noc_out_flit   => noc_out_flit,
+      noc_out_last   => noc_out_last,
+      noc_out_valid  => noc_out_valid,
+      noc_out_ready  => noc_out_ready,
+      noc_in_flit    => noc_in_flit,
+      noc_in_last    => noc_in_last,
+      noc_in_valid   => noc_in_valid,
+      noc_in_ready   => noc_in_ready,
+      apb4_psel_i    => s_apb4_psel,
+      apb4_penable_i => s_apb4_penable,
+      apb4_paddr_i   => s_apb4_paddr,
+      apb4_pwrite_i  => s_apb4_pwrite,
+      apb4_pwdata_i  => s_apb4_pwdata,
+      apb4_pstrb_i   => s_apb4_pstrb,
+      apb4_pprot_i   => s_apb4_pprot,
+      apb4_prdata_o  => s_apb4_prdata,
+      apb4_pready_o  => s_apb4_pready,
+      apb4_pslverr_o => s_apb4_pslverr,
+      irq            => irq
     );
 
 end architecture rtl;

@@ -45,10 +45,10 @@
 all: build simulate
 
 build:
-	xelab peripheral_mpi_core_testbench -prj system.prj -timescale 1ns/1ps
+	xelab peripheral_mpi_core_tb -prj system.prj -timescale 1ns/1ps
 
 simulate: build
-	xsim -R peripheral_mpi_core_testbench
+	xsim -R peripheral_mpi_core_tb
 	grep -Fq "MPI suite PASS" xsim.log
 
 clean:

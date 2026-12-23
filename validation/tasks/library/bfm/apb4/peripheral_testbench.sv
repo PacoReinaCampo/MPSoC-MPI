@@ -42,32 +42,40 @@
 
 import peripheral_apb4_pkg::*;
 
-module peripheral_testbench;
+// Run the protocol checks through a shared bus interface.
+module peripheral_tb;
+  // Free-running clock shared by the test driver and the design.
   bit pclk;
 
-  always #5 pclk = ~pclk;
+  // Toggle the bus clock every five simulation time units.
+  always #5 begin : p_clock
+    pclk = ~pclk;
+  end
 
-  peripheral_design_if vif (pclk);
+  // Share clocked stimulus and sampled outputs with the driver tasks.
+  peripheral_design_if u_vif (pclk);
 
-  peripheral_design dut (
-    .pclk   (vif.pclk),
-    .presetn(vif.presetn),
-    .paddr  (vif.paddr),
-    .pprot  (vif.pprot),
-    .psel   (vif.psel),
-    .penable(vif.penable),
-    .pwrite (vif.pwrite),
-    .pwdata (vif.pwdata),
-    .pstrb  (vif.pstrb),
-    .pready (vif.pready),
-    .prdata (vif.prdata),
-    .pslverr(vif.pslverr)
+  // Route the stimulus to the selected design and collect its outputs.
+  peripheral_design u_dut (
+    .pclk   (u_vif.pclk),
+    .presetn(u_vif.presetn),
+    .paddr  (u_vif.paddr),
+    .pprot  (u_vif.pprot),
+    .psel   (u_vif.psel),
+    .penable(u_vif.penable),
+    .pwrite (u_vif.pwrite),
+    .pwdata (u_vif.pwdata),
+    .pstrb  (u_vif.pstrb),
+    .pready (u_vif.pready),
+    .prdata (u_vif.prdata),
+    .pslverr(u_vif.pslverr)
   );
 
-  initial begin
+  // Run the self-checking stimulus and stop when it returns.
+  initial begin : p_run_tests
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_vif.run();
     $display("Peripheral tasks APB4 template PASS");
     $finish;
   end

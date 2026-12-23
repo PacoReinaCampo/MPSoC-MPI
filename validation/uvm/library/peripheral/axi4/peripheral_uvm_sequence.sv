@@ -38,21 +38,26 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Exercise MPI loopback with directed bus transfers.
 class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_item);
   `uvm_object_utils(peripheral_uvm_sequence)
 
-  function new(string name = "peripheral_uvm_sequence");
+  // Initialize the UVM object with its registered name.
+  function new(
+  // Instance name passed to the UVM base constructor.
+               input string name = "peripheral_uvm_sequence");
     super.new(name);
   endfunction
 
-  task send_op(
-    input logic        we,
-    input logic [31:0] addr,
-    input logic [31:0] wdata,
-    input logic [31:0] exp_data,
-    input logic        exp_err,
-    input int          post_delay = 0
-  );
+  // Issue one request and wait for the driver to complete it.
+  task send_op(input logic we,  // Write control for this operation.
+               input logic [31:0] addr,  // Target bus address.
+               input logic [31:0] wdata,  // Payload supplied on writes.
+               input logic [31:0] exp_data,  // Expected readback value.
+               input logic exp_err,  // Expected error status.
+               input int post_delay = 0  // Idle cycles after completion.
+                 );
+    // Sequence item for the current operation.
     peripheral_uvm_sequence_item req;
     req = peripheral_uvm_sequence_item::type_id::create("req");
     start_item(req);
@@ -65,16 +70,17 @@ class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_ite
     finish_item(req);
   endtask
 
+  // Exercise MPI loopback with directed bus transfers.
   task body();
-    send_op(1'b0, 32'h00000000, 32'h00000000, 32'h00000001, 1'b0, 0);
-    send_op(1'b1, 32'h00002004, 32'h00000001, 32'h00000000, 1'b0, 0);
-    send_op(1'b0, 32'h00002004, 32'h00000000, 32'h00000000, 1'b0, 0);
-    send_op(1'b1, 32'h00002000, 32'h00000002, 32'h00000000, 1'b0, 0);
-    send_op(1'b1, 32'h00002000, 32'hCAFE0001, 32'h00000000, 1'b0, 0);
-    send_op(1'b1, 32'h00002000, 32'hBEEF0002, 32'h00000000, 1'b0, 6);
-    send_op(1'b0, 32'h00002000, 32'h00000000, 32'h00000002, 1'b0, 0);
-    send_op(1'b0, 32'h00002000, 32'h00000000, 32'hCAFE0001, 1'b0, 0);
-    send_op(1'b0, 32'h00002000, 32'h00000000, 32'hBEEF0002, 1'b0, 0);
-    send_op(1'b0, 32'h00002008, 32'h00000000, 32'h00000000, 1'b1, 0);
+    this.send_op(1'b0, 32'h00000000, 32'h00000000, 32'h00000001, 1'b0, 0);
+    this.send_op(1'b1, 32'h00002004, 32'h00000001, 32'h00000000, 1'b0, 0);
+    this.send_op(1'b0, 32'h00002004, 32'h00000000, 32'h00000000, 1'b0, 0);
+    this.send_op(1'b1, 32'h00002000, 32'h00000002, 32'h00000000, 1'b0, 0);
+    this.send_op(1'b1, 32'h00002000, 32'hCAFE0001, 32'h00000000, 1'b0, 0);
+    this.send_op(1'b1, 32'h00002000, 32'hBEEF0002, 32'h00000000, 1'b0, 6);
+    this.send_op(1'b0, 32'h00002000, 32'h00000000, 32'h00000002, 1'b0, 0);
+    this.send_op(1'b0, 32'h00002000, 32'h00000000, 32'hCAFE0001, 1'b0, 0);
+    this.send_op(1'b0, 32'h00002000, 32'h00000000, 32'hBEEF0002, 1'b0, 0);
+    this.send_op(1'b0, 32'h00002008, 32'h00000000, 32'h00000000, 1'b1, 0);
   endtask
 endclass

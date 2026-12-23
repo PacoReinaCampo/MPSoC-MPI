@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the AXI4 clock and transfer signals between test components.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic aclk
 );
+  // AXI4 request and response signals shared with the DUT.
   logic        aresetn;
   logic [ 3:0] awid;
   logic [31:0] awaddr;

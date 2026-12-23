@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Import Backbone definitions before including dependent test components.
 import peripheral_bb_pkg::*;
 
 `include "peripheral_interface.sv"

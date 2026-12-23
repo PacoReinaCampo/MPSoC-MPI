@@ -38,22 +38,27 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Reset the TileLink bus and start the class-based test.
 module peripheral_test (
+  // Bus interface passed to the environment.
   peripheral_design_if vif
 );
+  // Test environment shared by the stimulus and checking threads.
   peripheral_environment environment;
 
-  initial begin
+  // Create the environment and reset the bus before applying stimulus.
+  initial begin : p_run_test
     environment = new(vif);
     apply_reset();
     environment.agent.generator.count = 8;
     environment.run();
   end
 
+  // Hold reset while driving the bus to its idle state.
   task apply_reset();
     vif.rst_n     = 1'b0;
     vif.a_valid   = 1'b0;
-    vif.a_opcode  = TL_A_GET;
+    vif.a_opcode  = OPCODE_TL_A_GET;
     vif.a_param   = 3'd0;
     vif.a_size    = 2'd2;
     vif.a_source  = 4'd0;
@@ -63,7 +68,7 @@ module peripheral_test (
     vif.a_corrupt = 1'b0;
     vif.d_ready   = 1'b0;
     repeat (3) @(negedge vif.clk);
-    vif.rst_n     = 1'b1;
+    vif.rst_n = 1'b1;
     @(negedge vif.clk);
   endtask
 endmodule

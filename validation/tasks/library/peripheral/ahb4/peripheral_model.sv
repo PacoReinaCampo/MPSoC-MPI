@@ -40,9 +40,12 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Drive AHB4 accesses and check the observed responses.
 interface peripheral_design_if (
+  // AHB4 clock used by the driver tasks.
   input logic clk
 );
+  // Reset and AHB4 transfer signals driven or sampled by the testbench.
   logic        rst;
   logic        ahb4_hsel_i;
   logic [31:0] ahb4_haddr_i;
@@ -58,6 +61,7 @@ interface peripheral_design_if (
   logic        ahb4_hresp_o;
   logic        irq;
 
+  // Drive the reset interval with the request lines idle.
   task automatic reset_bus;
     rst              = 1'b1;
     ahb4_hsel_i      = 1'b0;
@@ -74,13 +78,12 @@ interface peripheral_design_if (
     @(negedge clk);
   endtask
 
-  task automatic bus_xfer(
-    input  logic        we,
-    input  logic [31:0] addr,
-    input  logic [31:0] wdata,
-    output logic [31:0] rdata,
-    output logic        err
-  );
+  // Drive one request until the bus returns a response.
+  task automatic bus_xfer(input logic we,  // Write enable.
+                          input logic [31:0] addr,  // Address of the transfer.
+                          input logic [31:0] wdata,  // Write payload.
+                          output logic [31:0] rdata,  // Sampled read data.
+                          output logic err  /* Reported error indication. */);
     // Address phase
     @(negedge clk);
     ahb4_hsel_i   = 1'b1;
@@ -108,24 +111,27 @@ interface peripheral_design_if (
     end
   endtask
 
-  task automatic check_op(
-    input logic        we,
-    input logic [31:0] addr,
-    input logic [31:0] wdata,
-    input logic [31:0] exp_data,
-    input logic        exp_err
-  );
+  // Compare the bus response with the expected transaction outcome.
+  task automatic check_op(input logic we,  // Write enable.
+                          input logic [31:0] addr,  // Address of the transfer.
+                          input logic [31:0] wdata,  // Write payload.
+                          input logic [31:0] exp_data,  // Expected read payload.
+                          input logic exp_err  /* Expected error flag. */);
+    // Captured bus read data.
     logic [31:0] rdata;
     logic        err;
     bus_xfer(we, addr, wdata, rdata, err);
-    if (err !== exp_err)
-      $fatal(1, "MPI AHB4 err mismatch at %h: got %b expected %b", addr, err, exp_err);
+    if (err !== exp_err) $fatal(1, "MPI AHB4 err mismatch at %h: got %b expected %b", addr, err, exp_err);
     if (!we && !exp_err && (rdata !== exp_data))
       $fatal(1, "MPI AHB4 rdata mismatch at %h: got %h expected %h", addr, rdata, exp_data);
   endtask
 
-  task automatic run;
-    reset_bus();
+  // Exercise bus accesses and check each expected response.
+  task automatic run();
+    begin : blk_reset
+      // Establish idle bus levels before checking register accesses.
+      reset_bus();
+    end
     // 1. Read module count N=1
     check_op(1'b0, 32'h00000000, 32'h0, 32'h00000001, 1'b0);
     // 2. Enable endpoint 0 & check status

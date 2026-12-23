@@ -39,29 +39,38 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use std.env.all;
-use work.peripheral_bb_pkg.all;
-use work.peripheral_types_design_pkg.all;
-use work.peripheral_types_model_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use std.env.all;
+  use work.peripheral_bb_pkg.all;
+  use work.peripheral_types_design_pkg.all;
+  use work.peripheral_types_model_pkg.all;
 
-entity peripheral_types_testbench is
-end entity peripheral_types_testbench;
+-- Exercise the backbone target and check each transfer.
 
-architecture test of peripheral_types_testbench is
-  signal mclk     : std_logic := '0';
-  signal puc_rst  : std_logic := '1';
+entity peripheral_types_tb is
+end entity peripheral_types_tb;
+
+-- Generate the clock and check transaction responses.
+
+architecture test of peripheral_types_tb is
+
+  -- Backbone clock, reset and register interface.
+  signal mclk     : std_logic                                    := '0';
+  signal puc_rst  : std_logic                                    := '1';
   signal per_addr : std_logic_vector(BB_ADDR_WIDTH - 1 downto 0) := (others => '0');
   signal per_din  : std_logic_vector(BB_DATA_WIDTH - 1 downto 0) := (others => '0');
-  signal per_en   : std_logic := '0';
+  signal per_en   : std_logic                                    := '0';
   signal per_we   : std_logic_vector(BB_WE_WIDTH - 1 downto 0)   := "00";
   signal per_dout : std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
   signal irq      : std_logic;
+
 begin
+
   mclk <= not mclk after 5 ns;
 
-  dut : entity work.peripheral_types_design
+  -- Apply the shared backbone stimulus to the target.
+  u_dut : entity work.peripheral_types_design
     generic map (BASE_ADDR => BB_BASE_ADDR)
     port map (
       mclk     => mclk,
@@ -74,11 +83,17 @@ begin
       irq      => irq
     );
 
-  stimulus : process
+  -- Drive bus transactions and check the returned data and status.
+  p_stimulus : process
+
+    -- Current transaction from the test vector.
     variable tx : bus_tx_t;
+
+    -- Assert reset with the bus idle before releasing the target.
 
     procedure reset_bus is
     begin
+
       puc_rst  <= '1';
       per_addr <= (others => '0');
       per_din  <= (others => '0');
@@ -88,46 +103,67 @@ begin
       wait until falling_edge(mclk);
       puc_rst  <= '0';
       wait until falling_edge(mclk);
-    end procedure;
 
-    procedure run_tx(
-      constant we       : in std_logic_vector(BB_WE_WIDTH - 1 downto 0);
-      constant addr     : in std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
-      constant din      : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
-      constant exp_dout : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
+    end procedure reset_bus;
+
+    -- Execute a bus operation and collect its response.
+
+    procedure run_tx (
+      -- Bus transaction parameters.
+      constant WE       : in std_logic_vector(BB_WE_WIDTH - 1 downto 0);
+      constant ADDR     : in std_logic_vector(BB_ADDR_WIDTH - 1 downto 0);
+      constant DIN      : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+      constant EXP_DOUT : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
     ) is
     begin
+
       wait until falling_edge(mclk);
-      per_addr <= addr;
-      per_din  <= din;
+      per_addr <= ADDR;
+      per_din  <= DIN;
       per_en   <= '1';
-      per_we   <= we;
+      per_we   <= WE;
       wait for 1 ns;
-      if we /= "00" then
-        assert per_dout = x"0000"
+
+      if WE /= "00" then
+        -- Require zero on the readback bus during a write.
+        a_write_readback_zero : assert per_dout = x"0000"
           report "Types MPI BB per_dout non-zero during write" severity failure;
       else
-        assert per_dout = exp_dout
+        -- Check the peripheral readback against the expected word.
+        a_readback_data : assert per_dout = EXP_DOUT
           report "Types MPI BB per_dout mismatch: got " & to_hstring(per_dout) &
-                 " expected " & to_hstring(exp_dout)
+                 " expected " & to_hstring(EXP_DOUT)
           severity failure;
       end if;
+
       wait until rising_edge(mclk);
       wait until falling_edge(mclk);
       per_en <= '0';
       per_we <= "00";
-    end procedure;
+
+    end procedure run_tx;
+
   begin
+
     reset_bus;
+
     for i in BUS_TEST_VECTOR'range loop
+
       tx := BUS_TEST_VECTOR(i);
       run_tx(tx.we, tx.addr, tx.din, tx.exp_dout);
+
       for k in 1 to tx.post_delay loop
+
         wait until rising_edge(mclk);
+
       end loop;
+
     end loop;
+
     report "Peripheral types BB MPI PASS" severity note;
     finish;
     wait;
-  end process;
+
+  end process p_stimulus;
+
 end architecture test;

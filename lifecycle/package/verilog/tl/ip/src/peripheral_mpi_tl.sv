@@ -39,7 +39,9 @@
 //   Stefan Wallentowitz <stefan.wallentowitz@tum.de>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the TileLink bus to the MPI network interface.
 module peripheral_mpi_tl #(
+  // TileLink bus dimensions and interface configuration.
   parameter TL_AW    = 32,
   parameter TL_DW    = 32,
   parameter TL_SRCW  = 8,
@@ -47,18 +49,22 @@ module peripheral_mpi_tl #(
   parameter TL_DBW   = 4,
   parameter TL_SZW   = 2,
 
+  // Flit width in bits, FIFO depth and endpoint configuration.
   parameter NOC_FLIT_WIDTH = 32,
   parameter SIZE           = 16,
   parameter N              = 1
 ) (
+  // TileLink clock and bus interface signals.
   input clk,
   input rst,
 
+  // Transmit flits and end markers on valid and ready together.
   output [N*NOC_FLIT_WIDTH-1:0] noc_out_flit,
   output [N               -1:0] noc_out_last,
   output [N               -1:0] noc_out_valid,
   input  [N               -1:0] noc_out_ready,
 
+  // Accept an incoming flit only when both sides complete the handshake.
   input  [N*NOC_FLIT_WIDTH-1:0] noc_in_flit,
   input  [N               -1:0] noc_in_last,
   input  [N               -1:0] noc_in_valid,
@@ -88,6 +94,7 @@ module peripheral_mpi_tl #(
   output reg                tl_d_valid_o,
   input                     tl_d_ready_i,
 
+  // Interrupt request for software service.
   output irq
 );
 
@@ -95,21 +102,25 @@ module peripheral_mpi_tl #(
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam [1:0] TL_IDLE = 2'd0;
-  localparam [1:0] TL_EXEC = 2'd1;
-  localparam [1:0] TL_RESP = 2'd2;
+  // State encodings for the TileLink transaction sequence.
+  localparam [1:0] STATE_TL_IDLE = 2'd0;
+  localparam [1:0] STATE_TL_EXEC = 2'd1;
+  localparam [1:0] STATE_TL_RESP = 2'd2;
 
-  localparam [2:0] TL_A_PUT_FULL_DATA    = 3'b000;
-  localparam [2:0] TL_A_PUT_PARTIAL_DATA = 3'b001;
-  localparam [2:0] TL_A_GET              = 3'b100;
+  // TileLink channel A request opcodes.
+  localparam [2:0] OPCODE_TL_A_PUT_FULL_DATA = 3'b000;
+  localparam [2:0] OPCODE_TL_A_PUT_PARTIAL_DATA = 3'b001;
+  localparam [2:0] OPCODE_TL_A_GET = 3'b100;
 
-  localparam [2:0] TL_D_ACCESS_ACK      = 3'b000;
-  localparam [2:0] TL_D_ACCESS_ACK_DATA = 3'b001;
+  // TileLink channel D response opcodes.
+  localparam [2:0] OPCODE_TL_D_ACCESS_ACK = 3'b000;
+  localparam [2:0] OPCODE_TL_D_ACCESS_ACK_DATA = 3'b001;
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
 
+  // Track transaction progress and retain request fields across stalls.
   reg [         1:0] state;
   reg [TL_SZW  -1:0] req_size;
   reg [TL_SRCW -1:0] req_source;
@@ -131,23 +142,24 @@ module peripheral_mpi_tl #(
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  assign tl_a_ready_o = (state == TL_IDLE);
+  assign tl_a_ready_o = (state == STATE_TL_IDLE);
 
   assign bus_addr    = req_addr;
   assign bus_we      = req_we;
-  assign bus_en      = (state == TL_EXEC) & ~req_invalid;
+  assign bus_en      = (state == STATE_TL_EXEC) & ~req_invalid;
   assign bus_data_in = req_data;
 
-  always @(posedge clk) begin
+  // Latch channel A requests and retain channel D responses until accepted.
+  always @(posedge clk) begin : p_service_request
     if (rst) begin
-      state          <= TL_IDLE;
+      state          <= STATE_TL_IDLE;
       req_size       <= {TL_SZW{1'b0}};
       req_source     <= {TL_SRCW{1'b0}};
       req_addr       <= 32'h0;
       req_data       <= 32'h0;
       req_we         <= 1'b0;
       req_invalid    <= 1'b0;
-      tl_d_opcode_o  <= TL_D_ACCESS_ACK;
+      tl_d_opcode_o  <= OPCODE_TL_D_ACCESS_ACK;
       tl_d_param_o   <= 2'b00;
       tl_d_size_o    <= {TL_SZW{1'b0}};
       tl_d_source_o  <= {TL_SRCW{1'b0}};
@@ -158,29 +170,29 @@ module peripheral_mpi_tl #(
       tl_d_valid_o   <= 1'b0;
     end else begin
       case (state)
-        TL_IDLE: begin
+        STATE_TL_IDLE: begin
           if (tl_a_valid_i) begin
             req_size   <= tl_a_size_i;
             req_source <= tl_a_source_i;
             req_addr   <= tl_a_address_i[31:0];
             req_data   <= tl_a_data_i[31:0];
-            if ((tl_a_opcode_i == TL_A_PUT_FULL_DATA) || (tl_a_opcode_i == TL_A_PUT_PARTIAL_DATA)) begin
+            if ((tl_a_opcode_i == OPCODE_TL_A_PUT_FULL_DATA) || (tl_a_opcode_i == OPCODE_TL_A_PUT_PARTIAL_DATA)) begin
               req_we      <= 1'b1;
               req_invalid <= tl_a_corrupt_i;
-            end else if (tl_a_opcode_i == TL_A_GET) begin
+            end else if (tl_a_opcode_i == OPCODE_TL_A_GET) begin
               req_we      <= 1'b0;
               req_invalid <= tl_a_corrupt_i;
             end else begin
               req_we      <= 1'b0;
               req_invalid <= 1'b1;
             end
-            state <= TL_EXEC;
+            state <= STATE_TL_EXEC;
           end
         end
 
-        TL_EXEC: begin
+        STATE_TL_EXEC: begin
           if (req_invalid) begin
-            tl_d_opcode_o  <= TL_D_ACCESS_ACK;
+            tl_d_opcode_o  <= OPCODE_TL_D_ACCESS_ACK;
             tl_d_param_o   <= 2'b00;
             tl_d_size_o    <= req_size;
             tl_d_source_o  <= req_source;
@@ -189,9 +201,9 @@ module peripheral_mpi_tl #(
             tl_d_data_o    <= {TL_DW{1'b0}};
             tl_d_corrupt_o <= 1'b0;
             tl_d_valid_o   <= 1'b1;
-            state          <= TL_RESP;
+            state          <= STATE_TL_RESP;
           end else if (bus_ack | bus_err) begin
-            tl_d_opcode_o  <= req_we ? TL_D_ACCESS_ACK : TL_D_ACCESS_ACK_DATA;
+            tl_d_opcode_o  <= req_we ? OPCODE_TL_D_ACCESS_ACK : OPCODE_TL_D_ACCESS_ACK_DATA;
             tl_d_param_o   <= 2'b00;
             tl_d_size_o    <= req_size;
             tl_d_source_o  <= req_source;
@@ -200,29 +212,30 @@ module peripheral_mpi_tl #(
             tl_d_data_o    <= req_we ? {TL_DW{1'b0}} : bus_data_out;
             tl_d_corrupt_o <= (~req_we) & bus_err;
             tl_d_valid_o   <= 1'b1;
-            state          <= TL_RESP;
+            state          <= STATE_TL_RESP;
           end
         end
 
-        TL_RESP: begin
+        STATE_TL_RESP: begin
           if (tl_d_ready_i) begin
             tl_d_valid_o <= 1'b0;
-            state        <= TL_IDLE;
+            state        <= STATE_TL_IDLE;
           end
         end
 
         default: begin
-          state <= TL_IDLE;
+          state <= STATE_TL_IDLE;
         end
       endcase
     end
   end
 
+  // Connect decoded bus accesses to the endpoint bank.
   peripheral_mpi_buffer #(
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
     .SIZE          (SIZE),
     .N             (N)
-  ) mpi_buffer (
+  ) u_mpi_buffer (
     .clk(clk),
     .rst(rst),
 

@@ -39,39 +39,48 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use std.env.all;
-use work.peripheral_ahb4_pkg.all;
-use work.peripheral_types_design_pkg.all;
-use work.peripheral_types_model_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use std.env.all;
+  use work.peripheral_ahb4_pkg.all;
+  use work.peripheral_types_design_pkg.all;
+  use work.peripheral_types_model_pkg.all;
 
-entity peripheral_types_testbench is
-end entity peripheral_types_testbench;
+-- Exercise the AHB4 target and check each transfer.
 
-architecture test of peripheral_types_testbench is
-  signal clk              : std_logic := '0';
-  signal rst              : std_logic := '1';
-  signal ahb4_hsel_i      : std_logic := '0';
+entity peripheral_types_tb is
+end entity peripheral_types_tb;
+
+-- Generate the clock and check transaction responses.
+
+architecture test of peripheral_types_tb is
+
+  -- Clock and reset for synchronous transfers.
+  signal clk              : std_logic                     := '0';
+  signal rst              : std_logic                     := '1';
+  signal ahb4_hsel_i      : std_logic                     := '0';
   signal ahb4_haddr_i     : std_logic_vector(31 downto 0) := (others => '0');
   signal ahb4_hwdata_i    : std_logic_vector(31 downto 0) := (others => '0');
-  signal ahb4_hwrite_i    : std_logic := '0';
-  signal ahb4_hsize_i     : std_logic_vector(2 downto 0) := HSIZE_WORD;
-  signal ahb4_hburst_i    : std_logic_vector(2 downto 0) := HBURST_SINGLE;
-  signal ahb4_hprot_i     : std_logic_vector(3 downto 0) := HPROT_DATA;
-  signal ahb4_htrans_i    : std_logic_vector(1 downto 0) := HTRANS_IDLE;
-  signal ahb4_hmastlock_i : std_logic := '0';
+  signal ahb4_hwrite_i    : std_logic                     := '0';
+  signal ahb4_hsize_i     : std_logic_vector(2 downto 0)  := HSIZE_WORD;
+  signal ahb4_hburst_i    : std_logic_vector(2 downto 0)  := HBURST_SINGLE;
+  signal ahb4_hprot_i     : std_logic_vector(3 downto 0)  := HPROT_DATA;
+  signal ahb4_htrans_i    : std_logic_vector(1 downto 0)  := HTRANS_IDLE;
+  signal ahb4_hmastlock_i : std_logic                     := '0';
   signal ahb4_hrdata_o    : std_logic_vector(31 downto 0);
   signal ahb4_hready_o    : std_logic;
   signal ahb4_hresp_o     : std_logic;
   signal irq              : std_logic;
+
 begin
+
   clk <= not clk after 5 ns;
 
-  dut : entity work.peripheral_types_design
+  -- Apply the shared AHB4 stimulus to the target.
+  u_dut : entity work.peripheral_types_design
     port map (
-      clk => clk,
-      rst => rst,
+      clk              => clk,
+      rst              => rst,
       ahb4_hsel_i      => ahb4_hsel_i,
       ahb4_haddr_i     => ahb4_haddr_i,
       ahb4_hwdata_i    => ahb4_hwdata_i,
@@ -84,64 +93,84 @@ begin
       ahb4_hrdata_o    => ahb4_hrdata_o,
       ahb4_hready_o    => ahb4_hready_o,
       ahb4_hresp_o     => ahb4_hresp_o,
-      irq => irq
+      irq              => irq
     );
 
-  stimulus : process
+  -- Drive bus transactions and check the returned data and status.
+  p_stimulus : process
+
+    -- Data and status for the current access.
     variable rdata : std_logic_vector(31 downto 0);
     variable err   : std_logic;
 
+    -- Assert reset with the bus idle before releasing the target.
+
     procedure reset_bus is
     begin
-      rst              <= '1';
-      ahb4_hsel_i      <= '0';
-      ahb4_haddr_i     <= (others => '0');
-      ahb4_hwdata_i    <= (others => '0');
-      ahb4_hwrite_i    <= '0';
-      ahb4_htrans_i    <= HTRANS_IDLE;
-      wait until falling_edge(clk);
-      wait until falling_edge(clk);
-      rst              <= '0';
-      wait until falling_edge(clk);
-    end procedure;
 
-    procedure do_op(
-      constant lbl      : in string;
-      constant we       : in std_logic;
-      constant addr     : in std_logic_vector(31 downto 0);
-      constant wdata    : in std_logic_vector(31 downto 0);
-      constant exp_data : in std_logic_vector(31 downto 0);
-      constant exp_err  : in std_logic
+      rst           <= '1';
+      ahb4_hsel_i   <= '0';
+      ahb4_haddr_i  <= (others => '0');
+      ahb4_hwdata_i <= (others => '0');
+      ahb4_hwrite_i <= '0';
+      ahb4_htrans_i <= HTRANS_IDLE;
+      wait until falling_edge(clk);
+      wait until falling_edge(clk);
+      rst           <= '0';
+      wait until falling_edge(clk);
+
+    end procedure reset_bus;
+
+    -- Execute a bus operation and collect its response.
+
+    procedure do_op (
+      -- Diagnostic context and response values for the comparison.
+      constant LBL      : in string;
+      constant WE       : in std_logic;
+      constant ADDR     : in std_logic_vector(31 downto 0);
+      constant WDATA    : in std_logic_vector(31 downto 0);
+      constant EXP_DATA : in std_logic_vector(31 downto 0);
+      constant EXP_ERR  : in std_logic
     ) is
     begin
+
       wait until falling_edge(clk);
       ahb4_hsel_i   <= '1';
-      ahb4_haddr_i  <= addr;
-      ahb4_hwrite_i <= we;
+      ahb4_haddr_i  <= ADDR;
+      ahb4_hwrite_i <= WE;
       ahb4_htrans_i <= HTRANS_NONSEQ;
       wait until rising_edge(clk);
       wait until falling_edge(clk);
       ahb4_hsel_i   <= '0';
       ahb4_htrans_i <= HTRANS_IDLE;
-      ahb4_hwdata_i <= wdata;
+      ahb4_hwdata_i <= WDATA;
       wait for 1 ns;
+
       if ahb4_hresp_o = '1' then
         err   := '1';
         rdata := (others => '0');
         wait until rising_edge(clk);
         wait until rising_edge(clk);
       else
+
         while ahb4_hready_o = '0' loop
+
           wait until rising_edge(clk);
           wait for 1 ns;
+
         end loop;
+
         err   := ahb4_hresp_o;
         rdata := ahb4_hrdata_o;
         wait until rising_edge(clk);
       end if;
-      check_mpi_resp(lbl, we, err, exp_err, rdata, exp_data);
-    end procedure;
+
+      check_mpi_resp(LBL, WE, err, EXP_ERR, rdata, EXP_DATA);
+
+    end procedure do_op;
+
   begin
+
     reset_bus;
     do_op("read_n",   '0', x"00000000", x"00000000", x"00000001", '0');
     do_op("enable",   '1', x"00002004", x"00000001", x"00000000", '0');
@@ -149,9 +178,13 @@ begin
     do_op("tx_size",  '1', x"00002000", x"00000002", x"00000000", '0');
     do_op("tx_f0",    '1', x"00002000", x"CAFE0001", x"00000000", '0');
     do_op("tx_f1",    '1', x"00002000", x"BEEF0002", x"00000000", '0');
+
     for k in 1 to 6 loop
+
       wait until rising_edge(clk);
+
     end loop;
+
     do_op("rx_size",  '0', x"00002000", x"00000000", x"00000002", '0');
     do_op("rx_f0",    '0', x"00002000", x"00000000", x"CAFE0001", '0');
     do_op("rx_f1",    '0', x"00002000", x"00000000", x"BEEF0002", '0');
@@ -159,5 +192,7 @@ begin
     report "Peripheral procedures AHB4 MPI PASS" severity note;
     finish;
     wait;
-  end process;
+
+  end process p_stimulus;
+
 end architecture test;

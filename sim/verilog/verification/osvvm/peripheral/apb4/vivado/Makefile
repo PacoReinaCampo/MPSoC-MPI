@@ -45,10 +45,10 @@
 all: build simulate
 
 build:
-	xelab peripheral_osvvm_testbench -prj system.prj
+	xelab peripheral_osvvm_tb -prj system.prj
 
 simulate:
-	xsim -R peripheral_osvvm_testbench
+	xsim -R peripheral_osvvm_tb
 
 clean:
 	rm -rf *.dir *.jou *.log *.pb *.vcd *.wdb .Xil

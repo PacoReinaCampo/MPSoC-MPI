@@ -42,33 +42,41 @@
 
 import peripheral_apb4_pkg::*;
 
-module peripheral_testbench;
+// Run the protocol checks through a shared bus interface.
+module peripheral_tb;
+  // Free-running clock shared by the test driver and the design.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always #5 begin : p_clock
+    clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Share clocked stimulus and sampled outputs with the driver tasks.
+  peripheral_design_if u_vif (clk);
 
-  peripheral_design dut (
-    .clk           (vif.clk),
-    .rst           (vif.rst),
-    .apb4_psel_i   (vif.apb4_psel_i),
-    .apb4_penable_i(vif.apb4_penable_i),
-    .apb4_paddr_i  (vif.apb4_paddr_i),
-    .apb4_pwrite_i (vif.apb4_pwrite_i),
-    .apb4_pwdata_i (vif.apb4_pwdata_i),
-    .apb4_pstrb_i  (vif.apb4_pstrb_i),
-    .apb4_pprot_i  (vif.apb4_pprot_i),
-    .apb4_prdata_o (vif.apb4_prdata_o),
-    .apb4_pready_o (vif.apb4_pready_o),
-    .apb4_pslverr_o(vif.apb4_pslverr_o),
-    .irq           (vif.irq)
+  // Route the stimulus to the selected design and collect its outputs.
+  peripheral_design u_dut (
+    .clk           (u_vif.clk),
+    .rst           (u_vif.rst),
+    .apb4_psel_i   (u_vif.apb4_psel_i),
+    .apb4_penable_i(u_vif.apb4_penable_i),
+    .apb4_paddr_i  (u_vif.apb4_paddr_i),
+    .apb4_pwrite_i (u_vif.apb4_pwrite_i),
+    .apb4_pwdata_i (u_vif.apb4_pwdata_i),
+    .apb4_pstrb_i  (u_vif.apb4_pstrb_i),
+    .apb4_pprot_i  (u_vif.apb4_pprot_i),
+    .apb4_prdata_o (u_vif.apb4_prdata_o),
+    .apb4_pready_o (u_vif.apb4_pready_o),
+    .apb4_pslverr_o(u_vif.apb4_pslverr_o),
+    .irq           (u_vif.irq)
   );
 
-  initial begin
+  // Run the self-checking stimulus and stop when it returns.
+  initial begin : p_run_tests
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_vif.run();
     $display("Peripheral tasks APB4 MPI PASS");
     $finish;
   end

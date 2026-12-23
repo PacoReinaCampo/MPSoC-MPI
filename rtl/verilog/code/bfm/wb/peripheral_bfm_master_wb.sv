@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the Wishbone master pinout without a behavioral implementation.
 module peripheral_bfm_master_wb #(
+  // Wishbone bus dimensions and interface configuration.
   parameter AW = 32,
   parameter DW = 32
 ) (
@@ -47,18 +49,19 @@ module peripheral_bfm_master_wb #(
   input wire wb_rst_i,
 
   // WishBone Master Interface
-  output reg  [AW  -1:0] wb_adr_o,
-  output reg  [DW  -1:0] wb_dat_o,
-  output reg  [DW/8-1:0] wb_sel_o,
-  output reg             wb_we_o,
-  output reg             wb_cyc_o,
-  output reg             wb_stb_o,
-  output reg  [     2:0] wb_cti_o,
-  output reg  [     1:0] wb_bte_o,
+  output reg [AW  -1:0] wb_adr_o,
+  output reg [DW  -1:0] wb_dat_o,
+  output reg [DW/8-1:0] wb_sel_o,
+  output reg            wb_we_o,
+  output reg            wb_cyc_o,
+  output reg            wb_stb_o,
+  output reg [     2:0] wb_cti_o,
+  output reg [     1:0] wb_bte_o,
 
-  input  wire [DW  -1:0] wb_dat_i,
-  input  wire            wb_ack_i,
-  input  wire            wb_err_i,
-  input  wire            wb_rty_i
+  // Wishbone address, data and transfer controls.
+  input wire [DW  -1:0] wb_dat_i,
+  input wire            wb_ack_i,
+  input wire            wb_err_i,
+  input wire            wb_rty_i
 );
 endmodule  // peripheral_bfm_master_wb

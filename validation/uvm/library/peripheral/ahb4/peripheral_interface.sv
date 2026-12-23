@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the AHB clock and transfer signals between test components.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic clk
 );
+  // AHB request and response signals shared with the DUT.
   logic        rst;
   logic        ahb4_hsel_i;
   logic [31:0] ahb4_haddr_i;
@@ -56,6 +59,7 @@ interface peripheral_design_if (
   logic        ahb4_hresp_o;
   logic        irq;
 
+  // Initialize request signals and release reset on a falling clock edge.
   task automatic reset_bus;
     rst              = 1'b1;
     ahb4_hsel_i      = 1'b0;
@@ -72,13 +76,13 @@ interface peripheral_design_if (
     @(negedge clk);
   endtask
 
-  task automatic bus_xfer(
-    input  logic        we,
-    input  logic [31:0] addr,
-    input  logic [31:0] wdata,
-    output logic [31:0] rdata,
-    output logic        err
-  );
+  // Issue one AHB operation and sample the response.
+  task automatic bus_xfer(input logic we,  // Write control for this operation.
+                          input logic [31:0] addr,  // Target bus address.
+                          input logic [31:0] wdata,  // Payload supplied on writes.
+                          output logic [31:0] rdata,  // Captured read response.
+                          output logic err  // Error reported by the target.
+                            );
     // Address phase
     @(negedge clk);
     ahb4_hsel_i   = 1'b1;
@@ -106,7 +110,10 @@ interface peripheral_design_if (
     end
   endtask
 
-  task automatic wait_cycles(input int n);
+  // Count rising clock edges between transfers.
+  task automatic wait_cycles(
+  // Number of rising edges to wait.
+                             input int n);
     repeat (n) @(posedge clk);
   endtask
 endinterface

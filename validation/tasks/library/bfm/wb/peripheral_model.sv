@@ -40,9 +40,12 @@
 
 import peripheral_wb_pkg::*;
 
+// Drive Wishbone accesses and check the observed responses.
 interface peripheral_design_if (
+  // Wishbone clock used by the driver tasks.
   input logic wb_clk_i
 );
+  // Reset and Wishbone transfer signals driven or sampled by the testbench.
   logic                     wb_rst_i;
   logic [WB_ADDR_WIDTH-1:0] wb_adr_i;
   logic [WB_DATA_WIDTH-1:0] wb_dat_i;
@@ -57,6 +60,7 @@ interface peripheral_design_if (
   logic                     wb_err_o;
   logic                     wb_rty_o;
 
+  // Drive the reset interval with the request lines idle.
   task automatic reset_bus;
     wb_rst_i = 1'b1;
     wb_adr_i = '0;
@@ -72,13 +76,13 @@ interface peripheral_design_if (
     @(negedge wb_clk_i);
   endtask
 
-  task automatic wb_access(
-    input logic [WB_ADDR_WIDTH-1:0] addr,
-    input logic [WB_DATA_WIDTH-1:0] value,
-    input logic [ WB_SEL_WIDTH-1:0] sel,
-    input logic                     we,
-    input bit                       expect_err
-  );
+  // Execute a Wishbone cycle and check its termination.
+  task automatic wb_access(input logic [WB_ADDR_WIDTH-1:0] addr,  // Address of the transfer.
+                           input logic [WB_DATA_WIDTH-1:0] value,  // Bus data word.
+                           input logic [WB_SEL_WIDTH-1:0] sel,  // Selected byte lanes.
+                           input logic we,  // Write enable.
+                           input bit expect_err  /* Expected error indication. */);
+    // Elapsed wait cycles for the response timeout.
     int cycles;
     bit done;
 
@@ -117,16 +121,20 @@ interface peripheral_design_if (
     @(posedge wb_clk_i);
   endtask
 
-  task automatic run;
-    reset_bus();
+  // Exercise bus accesses and check each expected response.
+  task automatic run();
+    begin : blk_reset
+      // Establish idle bus levels before checking register accesses.
+      reset_bus();
+    end
     wb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, WRITE, 1'b0);
     wb_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, WRITE, 1'b0);
-    wb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, READ,  1'b0);
-    wb_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, READ,  1'b0);
+    wb_access(32'h0000_0004, 32'h1234_5678, 4'b1111, READ, 1'b0);
+    wb_access(32'h0000_0008, 32'h96a5_5a69, 4'b1111, READ, 1'b0);
     // Partial byte-select write
     wb_access(32'h0000_0004, 32'h00de_ad00, 4'b0110, WRITE, 1'b0);
-    wb_access(32'h0000_0004, 32'h12de_ad78, 4'b1111, READ,  1'b0);
+    wb_access(32'h0000_0004, 32'h12de_ad78, 4'b1111, READ, 1'b0);
     // Out-of-range error check
-    wb_access(32'h0000_0400, 32'h0000_0000, 4'b1111, READ,  1'b1);
+    wb_access(32'h0000_0400, 32'h0000_0000, 4'b1111, READ, 1'b1);
   endtask
 endinterface

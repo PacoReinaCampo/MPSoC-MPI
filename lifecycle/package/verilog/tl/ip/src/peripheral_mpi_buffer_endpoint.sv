@@ -39,18 +39,23 @@
 //   Stefan Wallentowitz <stefan.wallentowitz@tum.de>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Translate length-prefixed bus accesses into packet transfers and answer discovery queries.
 module peripheral_mpi_buffer_endpoint #(
+  // Flit width in bits, FIFO depth and endpoint configuration.
   parameter NOC_FLIT_WIDTH = 32,
   parameter SIZE           = 16
 ) (
+  // Clock and reset shared by the packet interface.
   input clk,
   input rst,
 
+  // Transmit flits and end markers on valid and ready together.
   output reg [NOC_FLIT_WIDTH-1:0] noc_out_flit,
   output reg                      noc_out_last,
   output reg                      noc_out_valid,
   input                           noc_out_ready,
 
+  // Accept an incoming flit only when both sides complete the handshake.
   input      [NOC_FLIT_WIDTH-1:0] noc_in_flit,
   input                           noc_in_last,
   input                           noc_in_valid,
@@ -65,6 +70,7 @@ module peripheral_mpi_buffer_endpoint #(
   output reg        bus_ack,
   output reg        bus_err,
 
+  // Interrupt request for software service.
   output irq
 );
 
@@ -82,11 +88,22 @@ module peripheral_mpi_buffer_endpoint #(
   //             |
   //  Egress ----+----> NoC
 
+  // States of output state machine
+  localparam STATE_OUT_IDLE = 0;
+  localparam STATE_OUT_FIRST = 1;
+  localparam STATE_OUT_PAYLOAD = 2;
+
+  // States of input state machine
+  localparam STATE_IN_IDLE = 0;
+  localparam STATE_IN_FLIT = 1;
+
   //////////////////////////////////////////////////////////////////////////////
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
+  // Count the bits needed to represent values below the supplied bound.
   function automatic integer clog2;
+    // Upper bound on the represented range.
     input integer value;
     begin
       value = value - 1;
@@ -96,7 +113,9 @@ module peripheral_mpi_buffer_endpoint #(
     end
   endfunction
 
+  // Reserve at least one bit even for a single entry.
   function automatic integer clog2_width;
+    // Number of possible values.
     input integer value;
     begin
       if (value == 1) begin
@@ -111,16 +130,8 @@ module peripheral_mpi_buffer_endpoint #(
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Include the full FIFO depth in the representable length range.
   localparam SIZE_WIDTH = clog2_width(SIZE + 1);
-
-  // States of output state machine
-  localparam OUT_IDLE = 0;
-  localparam OUT_FIRST = 1;
-  localparam OUT_PAYLOAD = 2;
-
-  // States of input state machine
-  localparam IN_IDLE = 0;
-  localparam IN_FLIT = 1;
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
@@ -128,52 +139,67 @@ module peripheral_mpi_buffer_endpoint #(
 
   // Connect from the outgoing state machine to the packet buffer
   wire [NOC_FLIT_WIDTH-1:0] out_flit;
+  // Qualify the final flit and indicate a pending transfer.
   reg                       out_last;
   reg                       out_valid;
+  // Backpressure from the outgoing packet buffer.
   wire                      out_ready;
 
+  // Receive data and transfer controls from the ingress buffer.
   wire [NOC_FLIT_WIDTH-1:0] in_flit;
   wire                      in_last;
   wire                      in_valid;
+  // Acknowledge the payload word when software reads it.
   reg                       in_ready;
 
-  reg                       enabled;
-  reg                       nxt_enabled;
+  // Advertised endpoint enable bit and its pending update.
+  reg enabled;
+  reg nxt_enabled;
 
-  wire                      if_fifo_in_en;
-  reg                       if_fifo_in_ack;
-  reg  [              31:0] if_fifo_in_data;
-  wire                      if_fifo_out_en;
-  reg                       if_fifo_out_ack;
+  // Read enable, acknowledgment and data for the receive FIFO.
+  wire        if_fifo_in_en;
+  // Return the packet length or next payload word on a completed read.
+  reg         if_fifo_in_ack;
+  reg  [31:0] if_fifo_in_data;
+  // Write enable and acknowledgment for the transmit FIFO.
+  wire        if_fifo_out_en;
+  // Complete the write once the transmit path accepts it.
+  reg         if_fifo_out_ack;
 
   // State register
-  reg  [               1:0] state_out;
-  reg  [               1:0] nxt_state_out;
+  reg [1:0] state_out;
+  reg [1:0] nxt_state_out;
 
-  reg                       state_in;
-  reg                       nxt_state_in;
+  // Receive path alternates between a length read and payload reads.
+  reg state_in;
+  reg nxt_state_in;
 
-  // Size register that is also used to count down the remaining
-  // flits to be send out
-  reg  [    SIZE_WIDTH-1:0] size_out;
-  reg  [    SIZE_WIDTH-1:0] nxt_size_out;
+  // Count down the remaining flits in the outgoing packet.
+  reg [SIZE_WIDTH-1:0] size_out;
+  reg [SIZE_WIDTH-1:0] nxt_size_out;
 
-  wire [    SIZE_WIDTH-1:0] size_in;
+  // Length reported by the incoming packet buffer.
+  wire [SIZE_WIDTH-1:0] size_in;
 
+  // Incoming packet path after filtering control messages.
   reg  [NOC_FLIT_WIDTH-1:0] ingress_flit;
   reg                       ingress_last;
   reg                       ingress_valid;
+  // Input FIFO capacity limits network acceptance.
   wire                      ingress_ready;
 
+  // Outgoing packet path before arbitration with control replies.
   wire [NOC_FLIT_WIDTH-1:0] egress_flit;
   wire                      egress_last;
   wire                      egress_valid;
+  // Stall outgoing packets while servicing a control reply.
   reg                       egress_ready;
 
-  reg  [NOC_FLIT_WIDTH-1:0] control_flit;
-  reg  [NOC_FLIT_WIDTH-1:0] nxt_control_flit;
-  reg                       control_pending;
-  reg                       nxt_control_pending;
+  // Hold a discovery response across stalled output cycles.
+  reg [NOC_FLIT_WIDTH-1:0] control_flit;
+  reg [NOC_FLIT_WIDTH-1:0] nxt_control_flit;
+  reg                      control_pending;
+  reg                      nxt_control_pending;
 
   // +------+---+------------------------+
   // | 0x0  | R | Read from Ingress FIFO |
@@ -190,26 +216,27 @@ module peripheral_mpi_buffer_endpoint #(
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  assign irq      = in_valid;
+  assign irq = in_valid;
 
   assign out_flit = bus_data_in;
 
   assign if_fifo_in_en  = bus_en & !bus_we & (bus_addr[5:2] == 4'h0);
-  assign if_fifo_out_en = bus_en &  bus_we & (bus_addr[5:2] == 4'h0);
+  assign if_fifo_out_en = bus_en & bus_we & (bus_addr[5:2] == 4'h0);
 
-  always @(*) begin
-    bus_ack        = 0;
-    bus_err        = 0;
-    bus_data_out   = 32'hx;
-    nxt_enabled    = enabled;
+  // Decode FIFO and status accesses and flag unsupported offsets.
+  always @(*) begin : p_decode_bus
+    bus_ack      = 0;
+    bus_err      = 0;
+    bus_data_out = 32'hx;
+    nxt_enabled  = enabled;
 
     if (bus_en) begin
       if (bus_addr[5:2] == 4'h0) begin
         if (!bus_we) begin
-          bus_ack       = if_fifo_in_ack;
-          bus_data_out  = if_fifo_in_data;
+          bus_ack      = if_fifo_in_ack;
+          bus_data_out = if_fifo_in_data;
         end else begin
-          bus_ack        = if_fifo_out_ack;
+          bus_ack = if_fifo_out_ack;
         end
       end else if (bus_addr[5:2] == 4'h1) begin
         bus_ack = 1'b1;
@@ -224,7 +251,8 @@ module peripheral_mpi_buffer_endpoint #(
     end
   end
 
-  always @(posedge clk) begin
+  // Latch the enable bit until synchronous reset.
+  always @(posedge clk) begin : p_enable_endpoint
     if (rst) begin
       enabled <= 1'b0;
     end else begin
@@ -237,52 +265,52 @@ module peripheral_mpi_buffer_endpoint #(
   //  * For S flits: Write flit
 
   // Combinational part of input state machine
-  always @(*) begin
+  always @(*) begin : p_read_packet
     in_ready        = 1'b0;
     if_fifo_in_ack  = 1'b0;
     if_fifo_in_data = 32'hx;
     nxt_state_in    = state_in;
 
     case (state_in)
-      IN_IDLE: begin
+      STATE_IN_IDLE: begin
         if (if_fifo_in_en) begin
           if (in_valid) begin
             if_fifo_in_data = {{32 - SIZE_WIDTH{1'b0}}, size_in};
             if_fifo_in_ack  = 1'b1;
             if (size_in != 0) begin
-              nxt_state_in = IN_FLIT;
+              nxt_state_in = STATE_IN_FLIT;
             end
           end else begin
             if_fifo_in_data = 0;
             if_fifo_in_ack  = 1'b1;
-            nxt_state_in    = IN_IDLE;
+            nxt_state_in    = STATE_IN_IDLE;
           end
         end else begin
-          nxt_state_in = IN_IDLE;
+          nxt_state_in = STATE_IN_IDLE;
         end
       end
-      IN_FLIT: begin
+      STATE_IN_FLIT: begin
         if (if_fifo_in_en) begin
           if_fifo_in_data = in_flit[31:0];
           in_ready        = 1'b1;
           if_fifo_in_ack  = 1'b1;
           if (size_in == 1) begin
-            nxt_state_in = IN_IDLE;
+            nxt_state_in = STATE_IN_IDLE;
           end else begin
-            nxt_state_in = IN_FLIT;
+            nxt_state_in = STATE_IN_FLIT;
           end
         end else begin
-          nxt_state_in = IN_FLIT;
+          nxt_state_in = STATE_IN_FLIT;
         end
       end
       default: begin
-        nxt_state_in = IN_IDLE;
+        nxt_state_in = STATE_IN_IDLE;
       end
     endcase
   end
 
   // Combinational part of output state machine
-  always @(*) begin
+  always @(*) begin : p_write_packet
     // default values
     out_valid       = 1'b0;  // no flit
     nxt_size_out    = size_out;  // keep size
@@ -290,7 +318,7 @@ module peripheral_mpi_buffer_endpoint #(
     out_last        = 1'b0;  // Only the final flit ends the packet
 
     case (state_out)
-      OUT_IDLE: begin
+      STATE_OUT_IDLE: begin
         // Transition from IDLE to FIRST
         // when write on bus, which is the size
         if (if_fifo_out_en) begin
@@ -298,12 +326,12 @@ module peripheral_mpi_buffer_endpoint #(
           nxt_size_out    = bus_data_in[SIZE_WIDTH-1:0];
           // Acknowledge to the bus
           if_fifo_out_ack = 1'b1;
-          nxt_state_out   = OUT_FIRST;
+          nxt_state_out   = STATE_OUT_FIRST;
         end else begin
-          nxt_state_out = OUT_IDLE;
+          nxt_state_out = STATE_OUT_IDLE;
         end
       end
-      OUT_FIRST: begin
+      STATE_OUT_FIRST: begin
         // The first flit is written from the bus now.
         // This can be either the only flit (size==1)
         // or a further flits will follow.
@@ -323,30 +351,30 @@ module peripheral_mpi_buffer_endpoint #(
             // the flit has been stored in the packet buffer
 
             // Decrement size
-            nxt_size_out    = size_out - 1;
+            nxt_size_out = size_out - 1;
 
             // Acknowledge to the bus
             if_fifo_out_ack = 1'b1;
 
             if (size_out == 1) begin
               // When this was the only flit, go to IDLE again
-              nxt_state_out = OUT_IDLE;
+              nxt_state_out = STATE_OUT_IDLE;
             end else begin
-              // Otherwise accept further flis as payload
-              nxt_state_out = OUT_PAYLOAD;
+              // Otherwise accept further flits as payload
+              nxt_state_out = STATE_OUT_PAYLOAD;
             end
           end else begin
             // If the packet buffer is not ready, we simply hold
             // the data and valid and wait another cycle for the
             // packet buffer to become ready
-            nxt_state_out = OUT_FIRST;
+            nxt_state_out = STATE_OUT_FIRST;
           end
         end else begin
           // Wait for the bus
-          nxt_state_out = OUT_FIRST;
+          nxt_state_out = STATE_OUT_FIRST;
         end
       end
-      OUT_PAYLOAD: begin
+      STATE_OUT_PAYLOAD: begin
         // After the first flit (HEADER) further flits are
         // forwarded in this state. The essential difference to the
         // FIRST state is in the output type which can here be
@@ -366,42 +394,42 @@ module peripheral_mpi_buffer_endpoint #(
             // the flit has been stored in the packet buffer
 
             // Decrement size
-            nxt_size_out    = size_out - 1;
+            nxt_size_out = size_out - 1;
 
             // Acknowledge to the bus
             if_fifo_out_ack = 1'b1;
 
             if (size_out == 1) begin
               // When this was the last flit, go to IDLE again
-              nxt_state_out = OUT_IDLE;
+              nxt_state_out = STATE_OUT_IDLE;
             end else begin
-              // Otherwise accept further flis as payload
-              nxt_state_out = OUT_PAYLOAD;
+              // Otherwise accept further flits as payload
+              nxt_state_out = STATE_OUT_PAYLOAD;
             end
           end else begin
             // If the packet buffer is not ready, we simply hold
             // the data and valid and wait another cycle for the
             // packet buffer to become ready
-            nxt_state_out = OUT_PAYLOAD;
+            nxt_state_out = STATE_OUT_PAYLOAD;
           end
         end else begin
           // Wait for the bus
-          nxt_state_out = OUT_PAYLOAD;
+          nxt_state_out = STATE_OUT_PAYLOAD;
         end
       end
       default: begin
         // Defaulting to go to idle
-        nxt_state_out = OUT_IDLE;
+        nxt_state_out = STATE_OUT_IDLE;
       end
     endcase
   end
 
   // Sequential part of both state machines
-  always @(posedge clk) begin
+  always @(posedge clk) begin : p_packet_state
     if (rst) begin
-      state_out <= OUT_IDLE;  // Start in idle state
+      state_out <= STATE_OUT_IDLE;  // Start in idle state
       // size does not require a reset value (not used before set)
-      state_in  <= IN_IDLE;
+      state_in  <= STATE_IN_IDLE;
     end else begin
       // Register combinational values
       state_out <= nxt_state_out;
@@ -410,15 +438,16 @@ module peripheral_mpi_buffer_endpoint #(
     end
   end
 
-  always @(*) begin
+  // Intercept discovery queries and swap node identifiers in the reply.
+  always @(*) begin : p_control_reply
     noc_in_ready        = !control_pending & ingress_ready;
     ingress_flit        = noc_in_flit;
     nxt_control_pending = control_pending;
     nxt_control_flit    = control_flit;
 
     // Ingress part
-    ingress_valid       = noc_in_valid & !control_pending;
-    ingress_last        = noc_in_last;
+    ingress_valid = noc_in_valid & !control_pending;
+    ingress_last  = noc_in_last;
     if ((noc_in_valid & noc_in_ready) && (noc_in_flit[26:24] == 3'b111) && !noc_in_flit[0]) begin
       nxt_control_pending     = 1'b1;
       nxt_control_flit[31:27] = noc_in_flit[23:19];
@@ -453,7 +482,8 @@ module peripheral_mpi_buffer_endpoint #(
     end
   end
 
-  always @(posedge clk) begin
+  // Retain the control response until the network accepts it.
+  always @(posedge clk) begin : p_control_state
     if (rst) begin
       control_pending <= 1'b0;
       control_flit    <= {NOC_FLIT_WIDTH{1'hx}};
@@ -468,7 +498,7 @@ module peripheral_mpi_buffer_endpoint #(
     .DEPTH     (SIZE),
     .FLIT_WIDTH(NOC_FLIT_WIDTH),
     .FULLPACKET(1)
-  ) noc_buffer_out (
+  ) u_noc_buffer_out (
     .clk(clk),
     .rst(rst),
 
@@ -490,7 +520,7 @@ module peripheral_mpi_buffer_endpoint #(
     .DEPTH     (SIZE),
     .FLIT_WIDTH(NOC_FLIT_WIDTH),
     .FULLPACKET(1)
-  ) noc_buffer_in (
+  ) u_noc_buffer_in (
     .clk(clk),
     .rst(rst),
 

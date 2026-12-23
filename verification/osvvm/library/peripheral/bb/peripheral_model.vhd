@@ -39,55 +39,101 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-library osvvm;
-use osvvm.CoveragePkg.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+library osvvm;
+  use osvvm.CoveragePkg.all;
+  use work.peripheral_bb_pkg.all;
+
+-- Share the backbone reference definitions used by the transaction checks.
 package peripheral_osvvm_model_pkg is
 
-  constant COV_BIN_READ_N    : natural := 0;
-  constant COV_BIN_BYTE_WE   : natural := 1;
-  constant COV_BIN_LOOPBACK  : natural := 2;
-  constant COV_BIN_OR_BUS    : natural := 3;
+  -- Indices into the bus coverage counters.
+  constant COV_BIN_READ_N   : natural := 0;
+  constant COV_BIN_BYTE_WE  : natural := 1;
+  constant COV_BIN_LOOPBACK : natural := 2;
+  constant COV_BIN_OR_BUS   : natural := 3;
+
+  -- Per-scenario coverage storage.
 
   subtype bus_cov_bins_t is CovBinType(0 to 3);
 
+  -- Initialize the scenario coverage bins.
+
   function init_bus_cov return bus_cov_bins_t;
-  procedure mark_bus_bin(
+  -- Record a hit in the selected coverage bin.
+
+  procedure mark_bus_bin (
+    -- Coverage bins initialized before the first transaction.
     variable bins : inout bus_cov_bins_t;
-    constant idx  : in natural
+    -- Index of the transaction or coverage entry.
+    constant IDX : in natural
   );
-  function all_bus_bins_covered(bins : bus_cov_bins_t) return boolean;
+  -- Require an observation in every coverage bin.
+
+  function all_bus_bins_covered (
+    -- Coverage bins to inspect.
+    bins : bus_cov_bins_t
+  ) return boolean;
 
 end package peripheral_osvvm_model_pkg;
 
-package body peripheral_osvvm_model_pkg is
-  function init_bus_cov return bus_cov_bins_t is
-    variable res : bus_cov_bins_t := (others => ONE_BIN(ONE_BIN'low));
-  begin
-    for i in res'range loop
-      res(i).BinVal(1) := (i, i);
-    end loop;
-    return res;
-  end function;
+-- Implement the subprograms declared in the package interface.
 
-  procedure mark_bus_bin(
+package body peripheral_osvvm_model_pkg is
+
+  -- Initialize the scenario coverage bins.
+
+  function init_bus_cov return bus_cov_bins_t is
+
+    -- Coverage bins initialized before the first transaction.
+    variable res : bus_cov_bins_t := (others => ONE_BIN(ONE_BIN'low));
+
+  begin
+
+    for i in res'range loop
+
+      res(i).BinVal(1) := (i, i);
+
+    end loop;
+
+    return res;
+
+  end function init_bus_cov;
+
+  -- Record a hit in the selected coverage bin.
+
+  procedure mark_bus_bin (
+    -- Coverage bins initialized before the first transaction.
     variable bins : inout bus_cov_bins_t;
-    constant idx  : in natural
+    -- Index of the transaction or coverage entry.
+    constant IDX : in natural
   ) is
   begin
-    bins(idx).Count := bins(idx).Count + 1;
-  end procedure;
 
-  function all_bus_bins_covered(bins : bus_cov_bins_t) return boolean is
+    bins(IDX).Count := bins(IDX).Count + 1;
+
+  end procedure mark_bus_bin;
+
+  -- Require an observation in every coverage bin.
+
+  function all_bus_bins_covered (
+    -- Coverage bins to inspect.
+    bins : bus_cov_bins_t
+  ) return boolean is
   begin
+
     for i in bins'range loop
+
       if bins(i).Count = 0 then
         return false;
       end if;
+
     end loop;
+
     return true;
-  end function;
+
+  end function all_bus_bins_covered;
+
 end package body peripheral_osvvm_model_pkg;

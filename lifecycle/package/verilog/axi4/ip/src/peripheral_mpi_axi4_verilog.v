@@ -39,9 +39,11 @@
 //   Stefan Wallentowitz <stefan.wallentowitz@tum.de>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the AXI4 bus to the MPI network interface.
 module peripheral_mpi_axi4_verilog (
-  input  wire        s_axi_aclk,
-  input  wire        s_axi_aresetn,
+  // AXI4 clock and bus interface signals.
+  input wire s_axi_aclk,
+  input wire s_axi_aresetn,
 
   // NoC Interface
   output wire [31:0] noc_out_flit,
@@ -54,7 +56,8 @@ module peripheral_mpi_axi4_verilog (
   output wire        noc_in_ready,
 
   // Interrupt
-  output wire        irq,
+  // Interrupt request for software service.
+  output wire irq,
 
   // AXI4 Write Address Channel (AW)
   input  wire [ 3:0] s_axi_awid,
@@ -78,10 +81,10 @@ module peripheral_mpi_axi4_verilog (
   output wire        s_axi_wready,
 
   // AXI4 Write Response Channel (B)
-  output wire [ 3:0] s_axi_bid,
-  output wire [ 1:0] s_axi_bresp,
-  output wire        s_axi_bvalid,
-  input  wire        s_axi_bready,
+  output wire [3:0] s_axi_bid,
+  output wire [1:0] s_axi_bresp,
+  output wire       s_axi_bvalid,
+  input  wire       s_axi_bready,
 
   // AXI4 Read Address Channel (AR)
   input  wire [ 3:0] s_axi_arid,
@@ -107,12 +110,23 @@ module peripheral_mpi_axi4_verilog (
 );
 
   // Convert AXI4 bursts to individual MPI register accesses.
-  localparam [2:0] WR_IDLE = 0, WR_DATA = 1, WR_SEND = 2, WR_WAIT = 3, WR_RESP = 4, WR_SKIP = 5;
-  localparam [1:0] RD_IDLE = 0, RD_SEND = 1, RD_WAIT = 2, RD_ERROR = 3;
-  localparam [1:0] OKAY = 2'b00, SLVERR = 2'b10;
+  localparam [2:0] STATE_WR_IDLE = 0;
+  localparam [2:0] STATE_WR_DATA = 1;
+  localparam [2:0] STATE_WR_SEND = 2;
+  localparam [2:0] STATE_WR_WAIT = 3;
+  localparam [2:0] STATE_WR_RESP = 4;
+  localparam [2:0] STATE_WR_SKIP = 5;
+  localparam [1:0] STATE_RD_IDLE = 0;
+  localparam [1:0] STATE_RD_SEND = 1;
+  localparam [1:0] STATE_RD_WAIT = 2;
+  localparam [1:0] STATE_RD_ERROR = 3;
+  localparam [1:0] OKAY = 2'b00;
+  localparam [1:0] SLVERR = 2'b10;
 
+  // Reset and AXI4 transfer signals driven or sampled by the testbench.
   wire rst = ~s_axi_aresetn;
 
+  // Write burst progress and retained address information.
   reg  [ 2:0] wr_state;
   reg  [ 3:0] wr_id;
   reg  [13:0] wr_addr;
@@ -124,18 +138,21 @@ module peripheral_mpi_axi4_verilog (
   reg         wr_error;
   reg         aw_pending;
   reg         w_pending;
+  // Write channel handshake signals.
   wire        aw_ready;
   wire        w_ready;
   wire        b_valid;
   wire [ 1:0] b_resp;
   wire        b_ready;
 
+  // Read burst progress and retained address information.
   reg  [ 1:0] rd_state;
   reg  [ 3:0] rd_id;
   reg  [13:0] rd_addr;
   reg  [ 2:0] rd_prot;
   reg  [ 7:0] rd_left;
   reg  [13:0] rd_mask;
+  // Read channel handshake signals.
   wire        ar_valid;
   wire        ar_ready;
   wire [31:0] r_data;
@@ -145,6 +162,7 @@ module peripheral_mpi_axi4_verilog (
 
   // For a word-aligned WRAP burst only the low address bits advance.
   function [13:0] burst_mask;
+    // Burst type and encoded length.
     input [1:0] burst;
     input [7:0] len;
     begin
@@ -156,7 +174,9 @@ module peripheral_mpi_axi4_verilog (
     end
   endfunction
 
+  // Advance the burst address within the selected mask.
   function [13:0] next_addr;
+    // Current address and burst wrap mask.
     input [13:0] addr;
     input [13:0] mask;
     begin
@@ -164,21 +184,23 @@ module peripheral_mpi_axi4_verilog (
     end
   endfunction
 
-  assign s_axi_awready = (wr_state == WR_IDLE);
-  assign s_axi_wready  = (wr_state == WR_DATA);
+  assign s_axi_awready = (wr_state == STATE_WR_IDLE);
+  assign s_axi_wready  = (wr_state == STATE_WR_DATA);
   assign s_axi_bid     = wr_id;
-  assign s_axi_bvalid  = (wr_state == WR_RESP);
+  assign s_axi_bvalid  = (wr_state == STATE_WR_RESP);
   assign s_axi_bresp   = wr_error ? SLVERR : OKAY;
-  assign b_ready       = (wr_state == WR_WAIT);
+  assign b_ready       = (wr_state == STATE_WR_WAIT);
 
-  always @(posedge s_axi_aclk) begin
+  // Translate each write beat into a separate peripheral transaction.
+  always @(posedge s_axi_aclk) begin : p_write_burst
     if (rst) begin
-      wr_state   <= WR_IDLE;
+      wr_state   <= STATE_WR_IDLE;
       aw_pending <= 1'b0;
       w_pending  <= 1'b0;
     end else begin
       case (wr_state)
-        WR_IDLE: if (s_axi_awvalid) begin
+        STATE_WR_IDLE:
+        if (s_axi_awvalid) begin
           wr_id      <= s_axi_awid;
           wr_addr    <= s_axi_awaddr;
           wr_prot    <= s_axi_awprot;
@@ -186,118 +208,122 @@ module peripheral_mpi_axi4_verilog (
           wr_mask    <= burst_mask(s_axi_awburst, s_axi_awlen);
           wr_invalid <= (s_axi_awsize != 2) || (s_axi_awaddr[1:0] != 0) || (s_axi_awburst == 3);
           wr_error   <= 1'b0;
-          wr_state   <= WR_DATA;
+          wr_state   <= STATE_WR_DATA;
         end
 
-        WR_DATA: if (s_axi_wvalid) begin
+        STATE_WR_DATA:
+        if (s_axi_wvalid) begin
           // Do not write a partial flit or advance the FIFO for an empty strobe.
           if (wr_invalid || (s_axi_wstrb != 4'hf) || (s_axi_wlast != (wr_left == 0))) begin
             if (wr_invalid || (s_axi_wstrb != 0) || (s_axi_wlast != (wr_left == 0))) wr_error <= 1'b1;
-            wr_state <= WR_SKIP;
+            wr_state <= STATE_WR_SKIP;
           end else begin
             wr_data    <= s_axi_wdata;
             aw_pending <= 1'b1;
             w_pending  <= 1'b1;
-            wr_state   <= WR_SEND;
+            wr_state   <= STATE_WR_SEND;
           end
         end
 
-        WR_SEND: begin
+        STATE_WR_SEND: begin
           if (aw_ready) aw_pending <= 1'b0;
-          if (w_ready)  w_pending  <= 1'b0;
-          if ((!aw_pending || aw_ready) && (!w_pending || w_ready)) wr_state <= WR_WAIT;
+          if (w_ready) w_pending <= 1'b0;
+          if ((!aw_pending || aw_ready) && (!w_pending || w_ready)) wr_state <= STATE_WR_WAIT;
         end
 
-        WR_WAIT, WR_SKIP: if (b_valid || wr_state == WR_SKIP) begin
+        STATE_WR_WAIT, STATE_WR_SKIP:
+        if (b_valid || wr_state == STATE_WR_SKIP) begin
           if (b_valid && b_resp != OKAY) wr_error <= 1'b1;
           if (wr_left == 0) begin
-            wr_state <= WR_RESP;
+            wr_state <= STATE_WR_RESP;
           end else begin
             wr_left  <= wr_left - 1'b1;
             wr_addr  <= next_addr(wr_addr, wr_mask);
-            wr_state <= WR_DATA;
+            wr_state <= STATE_WR_DATA;
           end
         end
 
-        WR_RESP: if (s_axi_bready) wr_state <= WR_IDLE;
-        default: wr_state <= WR_IDLE;
+        STATE_WR_RESP: if (s_axi_bready) wr_state <= STATE_WR_IDLE;
+        default:       wr_state <= STATE_WR_IDLE;
       endcase
     end
   end
 
-  assign s_axi_arready = (rd_state == RD_IDLE);
+  assign s_axi_arready = (rd_state == STATE_RD_IDLE);
   assign s_axi_rid     = rd_id;
   assign s_axi_rlast   = (rd_left == 0);
-  assign s_axi_rvalid  = (rd_state == RD_ERROR) || ((rd_state == RD_WAIT) && r_valid);
-  assign s_axi_rresp   = (rd_state == RD_ERROR) ? SLVERR : r_resp;
-  assign s_axi_rdata   = (rd_state == RD_ERROR) ? 32'b0 : r_data;
-  assign ar_valid      = (rd_state == RD_SEND);
-  assign r_ready       = (rd_state == RD_WAIT) && s_axi_rready;
+  assign s_axi_rvalid  = (rd_state == STATE_RD_ERROR) || ((rd_state == STATE_RD_WAIT) && r_valid);
+  assign s_axi_rresp   = (rd_state == STATE_RD_ERROR) ? SLVERR : r_resp;
+  assign s_axi_rdata   = (rd_state == STATE_RD_ERROR) ? 32'b0 : r_data;
+  assign ar_valid      = (rd_state == STATE_RD_SEND);
+  assign r_ready       = (rd_state == STATE_RD_WAIT) && s_axi_rready;
 
-  always @(posedge s_axi_aclk) begin
+  // Hold read data and burst state while the receiver stalls.
+  always @(posedge s_axi_aclk) begin : p_read_burst
     if (rst) begin
-      rd_state <= RD_IDLE;
+      rd_state <= STATE_RD_IDLE;
     end else begin
       case (rd_state)
-        RD_IDLE: if (s_axi_arvalid) begin
+        STATE_RD_IDLE:
+        if (s_axi_arvalid) begin
           rd_id   <= s_axi_arid;
           rd_addr <= s_axi_araddr;
           rd_prot <= s_axi_arprot;
           rd_left <= s_axi_arlen;
           rd_mask <= burst_mask(s_axi_arburst, s_axi_arlen);
-          if ((s_axi_arsize != 2) || (s_axi_araddr[1:0] != 0) || (s_axi_arburst == 3))
-            rd_state <= RD_ERROR;
-          else
-            rd_state <= RD_SEND;
+          if ((s_axi_arsize != 2) || (s_axi_araddr[1:0] != 0) || (s_axi_arburst == 3)) rd_state <= STATE_RD_ERROR;
+          else rd_state <= STATE_RD_SEND;
         end
 
-        RD_SEND: if (ar_ready) rd_state <= RD_WAIT;
+        STATE_RD_SEND: if (ar_ready) rd_state <= STATE_RD_WAIT;
 
-        RD_WAIT, RD_ERROR: if (s_axi_rvalid && s_axi_rready) begin
+        STATE_RD_WAIT, STATE_RD_ERROR:
+        if (s_axi_rvalid && s_axi_rready) begin
           if (rd_left == 0) begin
-            rd_state <= RD_IDLE;
+            rd_state <= STATE_RD_IDLE;
           end else begin
             rd_left <= rd_left - 1'b1;
             rd_addr <= next_addr(rd_addr, rd_mask);
-            if (rd_state == RD_WAIT) rd_state <= RD_SEND;
+            if (rd_state == STATE_RD_WAIT) rd_state <= STATE_RD_SEND;
           end
         end
 
-        default: rd_state <= RD_IDLE;
+        default: rd_state <= STATE_RD_IDLE;
       endcase
     end
   end
 
-  peripheral_mpi_axi4 mpi_axi4 (
-    .clk             (s_axi_aclk),
-    .rst             (rst),
-    .noc_out_flit    (noc_out_flit),
-    .noc_out_last    (noc_out_last),
-    .noc_out_valid   (noc_out_valid),
-    .noc_out_ready   (noc_out_ready),
-    .noc_in_flit     (noc_in_flit),
-    .noc_in_last     (noc_in_last),
-    .noc_in_valid    (noc_in_valid),
-    .noc_in_ready    (noc_in_ready),
-    .irq             (irq),
-    .axi4_awaddr_i   ({18'b0, wr_addr}),
-    .axi4_awprot_i   (wr_prot),
-    .axi4_awvalid_i  (aw_pending),
-    .axi4_awready_o  (aw_ready),
-    .axi4_wdata_i    (wr_data),
-    .axi4_wstrb_i    (4'hf),
-    .axi4_wvalid_i   (w_pending),
-    .axi4_wready_o   (w_ready),
-    .axi4_bvalid_o   (b_valid),
-    .axi4_bresp_o    (b_resp),
-    .axi4_bready_i   (b_ready),
-    .axi4_araddr_i   ({18'b0, rd_addr}),
-    .axi4_arprot_i   (rd_prot),
-    .axi4_arvalid_i  (ar_valid),
-    .axi4_arready_o  (ar_ready),
-    .axi4_rdata_o    (r_data),
-    .axi4_rresp_o    (r_resp),
-    .axi4_rvalid_o   (r_valid),
-    .axi4_rready_i   (r_ready)
+  // Forward single-beat operations to the MPI adapter.
+  peripheral_mpi_axi4 u_mpi_axi4 (
+    .clk           (s_axi_aclk),
+    .rst           (rst),
+    .noc_out_flit  (noc_out_flit),
+    .noc_out_last  (noc_out_last),
+    .noc_out_valid (noc_out_valid),
+    .noc_out_ready (noc_out_ready),
+    .noc_in_flit   (noc_in_flit),
+    .noc_in_last   (noc_in_last),
+    .noc_in_valid  (noc_in_valid),
+    .noc_in_ready  (noc_in_ready),
+    .irq           (irq),
+    .axi4_awaddr_i ({18'b0, wr_addr}),
+    .axi4_awprot_i (wr_prot),
+    .axi4_awvalid_i(aw_pending),
+    .axi4_awready_o(aw_ready),
+    .axi4_wdata_i  (wr_data),
+    .axi4_wstrb_i  (4'hf),
+    .axi4_wvalid_i (w_pending),
+    .axi4_wready_o (w_ready),
+    .axi4_bvalid_o (b_valid),
+    .axi4_bresp_o  (b_resp),
+    .axi4_bready_i (b_ready),
+    .axi4_araddr_i ({18'b0, rd_addr}),
+    .axi4_arprot_i (rd_prot),
+    .axi4_arvalid_i(ar_valid),
+    .axi4_arready_o(ar_ready),
+    .axi4_rdata_o  (r_data),
+    .axi4_rresp_o  (r_resp),
+    .axi4_rvalid_o (r_valid),
+    .axi4_rready_i (r_ready)
   );
 endmodule

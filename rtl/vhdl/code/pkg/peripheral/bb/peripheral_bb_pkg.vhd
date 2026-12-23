@@ -40,10 +40,11 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
 
+-- Define common backbone widths and transfer encodings.
 package peripheral_bb_pkg is
 
   ------------------------------------------------------------------------------
@@ -63,20 +64,21 @@ package peripheral_bb_pkg is
   constant MEMORY_SIZE : std_logic_vector(31 downto 0) := X"00008000";
 
   -- BackBone Bus peripheral parameters
-  constant BB_ADDR_WIDTH : integer := 14;
-  constant BB_DATA_WIDTH : integer := 16;
-  constant BB_WE_WIDTH   : integer := 2;
+  constant BB_ADDR_WIDTH : integer                       := 14;
+  constant BB_DATA_WIDTH : integer                       := 16;
+  constant BB_WE_WIDTH   : integer                       := 2;
   constant BB_BASE_ADDR  : std_logic_vector(14 downto 0) := "000000110010000";
   constant BB_BASE_WORD  : std_logic_vector(13 downto 0) := BB_BASE_ADDR(14 downto 1);
-  constant BB_DEC_WD     : integer := 3;
+  constant BB_DEC_WD     : integer                       := 3;
 
+  -- Addresses of the backbone control registers.
   constant BB_CNTRL1 : std_logic_vector(1 downto 0) := "00";
   constant BB_CNTRL2 : std_logic_vector(1 downto 0) := "01";
   constant BB_CNTRL3 : std_logic_vector(1 downto 0) := "10";
   constant BB_CNTRL4 : std_logic_vector(1 downto 0) := "11";
 
   -- MPI BackBone 16-bit register offsets (word offsets from BB_BASE_WORD)
-  constant BB_MPI_DEC_WD : integer := 4;
+  constant BB_MPI_DEC_WD : integer                      := 4;
   constant BB_MPI_INFO   : std_logic_vector(2 downto 0) := "000";
   constant BB_MPI_EP_SEL : std_logic_vector(2 downto 0) := "001";
   constant BB_MPI_CTRL   : std_logic_vector(2 downto 0) := "010";
@@ -86,4 +88,4 @@ package peripheral_bb_pkg is
   constant BB_MPI_RX_LO  : std_logic_vector(2 downto 0) := "110";
   constant BB_MPI_RX_HI  : std_logic_vector(2 downto 0) := "111";
 
-end peripheral_bb_pkg;
+end package peripheral_bb_pkg;

@@ -43,31 +43,43 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
+// Connect the Wishbone design to the UVM test environment.
+module peripheral_uvm_tb;
+  // Clock shared by the interface and design under test.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_design_if u_vif (.clk(clk));
 
-  peripheral_design dut (
-    .clk     (vif.clk),
-    .rst     (vif.rst),
-    .wb_adr_i(vif.wb_adr_i),
-    .wb_we_i (vif.wb_we_i),
-    .wb_cyc_i(vif.wb_cyc_i),
-    .wb_stb_i(vif.wb_stb_i),
-    .wb_dat_i(vif.wb_dat_i),
-    .wb_dat_o(vif.wb_dat_o),
-    .wb_ack_o(vif.wb_ack_o),
-    .wb_err_o(vif.wb_err_o),
-    .irq     (vif.irq)
+  // Connect the design to the signals driven and sampled by the test.
+  peripheral_design u_dut (
+    .clk     (u_vif.clk),
+    .rst     (u_vif.rst),
+    .wb_adr_i(u_vif.wb_adr_i),
+    .wb_we_i (u_vif.wb_we_i),
+    .wb_cyc_i(u_vif.wb_cyc_i),
+    .wb_stb_i(u_vif.wb_stb_i),
+    .wb_dat_i(u_vif.wb_dat_i),
+    .wb_dat_o(u_vif.wb_dat_o),
+    .wb_ack_o(u_vif.wb_ack_o),
+    .wb_err_o(u_vif.wb_err_o),
+    .irq     (u_vif.irq)
   );
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Publish the interface before starting the registered test.
+  initial begin : p_run_test
+    // Scope the shared interface configuration to the UVM root.
+    uvm_root root_handle;
+    root_handle = uvm_root::get();
+    // Share the interface with all matching components through the configuration database.
+    uvm_config_db#(virtual peripheral_design_if)::set(root_handle, "*", "vif", u_vif);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

@@ -39,30 +39,44 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_bb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_bb_pkg.all;
 
+-- Share the backbone reference definitions used by the transaction checks.
 package peripheral_types_model_pkg is
 
-  procedure check_bb_word(
-    constant label_s  : in string;
-    constant dut_data : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
-    constant exp_data : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
+  -- Compare the backbone response with the expected transaction result.
+
+  procedure check_bb_word (
+    -- Diagnostic context and response values for the comparison.
+    constant LABEL_S  : in string;
+    constant DUT_DATA : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    constant EXP_DATA : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
   );
 
 end package peripheral_types_model_pkg;
 
+-- Implement the subprograms declared in the package interface.
+
 package body peripheral_types_model_pkg is
-  procedure check_bb_word(
-    constant label_s  : in string;
-    constant dut_data : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
-    constant exp_data : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
+
+  -- Compare the backbone response with the expected transaction result.
+
+  procedure check_bb_word (
+    -- Diagnostic context and response values for the comparison.
+    constant LABEL_S  : in string;
+    constant DUT_DATA : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0);
+    constant EXP_DATA : in std_logic_vector(BB_DATA_WIDTH - 1 downto 0)
   ) is
   begin
-    assert dut_data = exp_data
-      report "MPI BB " & label_s & " per_dout mismatch: got " & to_hstring(dut_data) &
-             " expected " & to_hstring(exp_data)
+
+    -- Check the DATA for this transfer.
+    a_data_match : assert DUT_DATA = EXP_DATA
+      report "MPI BB " & LABEL_S & " per_dout mismatch: got " & to_hstring(DUT_DATA) &
+             " expected " & to_hstring(EXP_DATA)
       severity failure;
-  end procedure;
+
+  end procedure check_bb_word;
+
 end package body peripheral_types_model_pkg;

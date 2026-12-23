@@ -38,25 +38,44 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Queue directed MPI accesses with expected read data and completion delays.
 class peripheral_generator;
+  // Mailboxes carry requests from generation through completion.
   mailbox #(peripheral_transaction) gen2drv;
   int count;
 
-  function new(mailbox #(peripheral_transaction) gen2drv);
+  // Attach the queue used to send requests to the driver.
+  function new(
+  // Mailbox for generated requests.
+               input mailbox#(peripheral_transaction) gen2drv);
     this.gen2drv = gen2drv;
     this.count   = 10;
   endfunction
 
+  // Send a fresh transaction object for each directed operation.
   task run();
-    gen2drv.put(new(1'b0, 32'h00000000, 32'h00000000, 32'h00000001, 1'b0, 0));
-    gen2drv.put(new(1'b1, 32'h00002004, 32'h00000001, 32'h00000000, 1'b0, 0));
-    gen2drv.put(new(1'b0, 32'h00002004, 32'h00000000, 32'h00000000, 1'b0, 0));
-    gen2drv.put(new(1'b1, 32'h00002000, 32'h00000002, 32'h00000000, 1'b0, 0));
-    gen2drv.put(new(1'b1, 32'h00002000, 32'hCAFE0001, 32'h00000000, 1'b0, 0));
-    gen2drv.put(new(1'b1, 32'h00002000, 32'hBEEF0002, 32'h00000000, 1'b0, 6));
-    gen2drv.put(new(1'b0, 32'h00002000, 32'h00000000, 32'h00000002, 1'b0, 0));
-    gen2drv.put(new(1'b0, 32'h00002000, 32'h00000000, 32'hCAFE0001, 1'b0, 0));
-    gen2drv.put(new(1'b0, 32'h00002000, 32'h00000000, 32'hBEEF0002, 1'b0, 0));
-    gen2drv.put(new(1'b0, 32'h00002008, 32'h00000000, 32'h00000000, 1'b1, 0));
+    // Fresh transaction handle for each mailbox entry.
+    peripheral_transaction request;
+
+    request = new(1'b0, 32'h00000000, 32'h00000000, 32'h00000001, 1'b0, 0);
+    this.gen2drv.put(request);
+    request = new(1'b1, 32'h00002004, 32'h00000001, 32'h00000000, 1'b0, 0);
+    this.gen2drv.put(request);
+    request = new(1'b0, 32'h00002004, 32'h00000000, 32'h00000000, 1'b0, 0);
+    this.gen2drv.put(request);
+    request = new(1'b1, 32'h00002000, 32'h00000002, 32'h00000000, 1'b0, 0);
+    this.gen2drv.put(request);
+    request = new(1'b1, 32'h00002000, 32'hCAFE0001, 32'h00000000, 1'b0, 0);
+    this.gen2drv.put(request);
+    request = new(1'b1, 32'h00002000, 32'hBEEF0002, 32'h00000000, 1'b0, 6);
+    this.gen2drv.put(request);
+    request = new(1'b0, 32'h00002000, 32'h00000000, 32'h00000002, 1'b0, 0);
+    this.gen2drv.put(request);
+    request = new(1'b0, 32'h00002000, 32'h00000000, 32'hCAFE0001, 1'b0, 0);
+    this.gen2drv.put(request);
+    request = new(1'b0, 32'h00002000, 32'h00000000, 32'hBEEF0002, 1'b0, 0);
+    this.gen2drv.put(request);
+    request = new(1'b0, 32'h00002008, 32'h00000000, 32'h00000000, 1'b1, 0);
+    this.gen2drv.put(request);
   endtask
 endclass

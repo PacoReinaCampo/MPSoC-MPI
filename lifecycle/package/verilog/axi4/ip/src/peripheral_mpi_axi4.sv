@@ -39,23 +39,29 @@
 //   Stefan Wallentowitz <stefan.wallentowitz@tum.de>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the AXI4 bus to the MPI network interface.
 module peripheral_mpi_axi4 #(
+  // AXI4 bus dimensions and interface configuration.
   parameter AXI_ADDR_WIDTH = 32,
   parameter AXI_DATA_WIDTH = 32,
   parameter AXI_STRB_WIDTH = 4,
 
+  // Flit width in bits, FIFO depth and endpoint configuration.
   parameter NOC_FLIT_WIDTH = 32,
   parameter SIZE           = 16,
   parameter N              = 1
 ) (
+  // AXI4 clock and bus interface signals.
   input clk,
   input rst,
 
+  // Transmit flits and end markers on valid and ready together.
   output [N*NOC_FLIT_WIDTH-1:0] noc_out_flit,
   output [N               -1:0] noc_out_last,
   output [N               -1:0] noc_out_valid,
   input  [N               -1:0] noc_out_ready,
 
+  // Accept an incoming flit only when both sides complete the handshake.
   input  [N*NOC_FLIT_WIDTH-1:0] noc_in_flit,
   input  [N               -1:0] noc_in_last,
   input  [N               -1:0] noc_in_valid,
@@ -74,9 +80,9 @@ module peripheral_mpi_axi4 #(
   output                      axi4_wready_o,
 
   // Write Response Channel
-  output reg [           1:0] axi4_bresp_o,
-  output reg                  axi4_bvalid_o,
-  input                       axi4_bready_i,
+  output reg [1:0] axi4_bresp_o,
+  output reg       axi4_bvalid_o,
+  input            axi4_bready_i,
 
   // Read Address Channel
   input  [AXI_ADDR_WIDTH-1:0] axi4_araddr_i,
@@ -90,6 +96,7 @@ module peripheral_mpi_axi4 #(
   output reg                      axi4_rvalid_o,
   input                           axi4_rready_i,
 
+  // Interrupt request for software service.
   output irq
 );
 
@@ -97,21 +104,25 @@ module peripheral_mpi_axi4 #(
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam [2:0] AXI_IDLE  = 3'd0;
-  localparam [2:0] AXI_WRITE = 3'd1;
-  localparam [2:0] AXI_WRESP = 3'd2;
-  localparam [2:0] AXI_READ  = 3'd3;
-  localparam [2:0] AXI_RDATA = 3'd4;
+  // State encodings for the AXI4 transaction sequence.
+  localparam [2:0] STATE_AXI_IDLE = 3'd0;
+  localparam [2:0] STATE_AXI_WRITE = 3'd1;
+  localparam [2:0] STATE_AXI_WRESP = 3'd2;
+  localparam [2:0] STATE_AXI_READ = 3'd3;
+  localparam [2:0] STATE_AXI_RDATA = 3'd4;
 
-  localparam [1:0] AXI_RESP_OKAY   = 2'b00;
+  // AXI4 response codes.
+  localparam [1:0] AXI_RESP_OKAY = 2'b00;
   localparam [1:0] AXI_RESP_SLVERR = 2'b10;
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
 
-  reg [2:0]  state;
+  // Track transaction progress and retain request fields across stalls.
+  reg [2:0] state;
 
+  // AXI4 write address capture status.
   reg        aw_captured;
   reg [31:0] aw_addr_r;
   reg        w_captured;
@@ -132,18 +143,19 @@ module peripheral_mpi_axi4 #(
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  assign axi4_awready_o = (state == AXI_IDLE) & ~aw_captured;
-  assign axi4_wready_o  = (state == AXI_IDLE) & ~w_captured;
-  assign axi4_arready_o = (state == AXI_IDLE) & ~ar_captured;
+  assign axi4_awready_o = (state == STATE_AXI_IDLE) & ~aw_captured;
+  assign axi4_wready_o  = (state == STATE_AXI_IDLE) & ~w_captured;
+  assign axi4_arready_o = (state == STATE_AXI_IDLE) & ~ar_captured;
 
-  assign bus_addr    = (state == AXI_WRITE) ? aw_addr_r : ar_addr_r;
-  assign bus_we      = (state == AXI_WRITE);
-  assign bus_en      = (state == AXI_WRITE) | (state == AXI_READ);
+  assign bus_addr    = (state == STATE_AXI_WRITE) ? aw_addr_r : ar_addr_r;
+  assign bus_we      = (state == STATE_AXI_WRITE);
+  assign bus_en      = (state == STATE_AXI_WRITE) | (state == STATE_AXI_READ);
   assign bus_data_in = w_data_r;
 
-  always @(posedge clk) begin
+  // Sequence address, data and response phases through the shared MPI port.
+  always @(posedge clk) begin : p_service_channels
     if (rst) begin
-      state         <= AXI_IDLE;
+      state         <= STATE_AXI_IDLE;
       aw_captured   <= 1'b0;
       aw_addr_r     <= 32'h0;
       w_captured    <= 1'b0;
@@ -157,7 +169,7 @@ module peripheral_mpi_axi4 #(
       axi4_rvalid_o <= 1'b0;
     end else begin
       case (state)
-        AXI_IDLE: begin
+        STATE_AXI_IDLE: begin
           if (axi4_awvalid_i & axi4_awready_o) begin
             aw_captured <= 1'b1;
             aw_addr_r   <= axi4_awaddr_i[31:0];
@@ -171,60 +183,60 @@ module peripheral_mpi_axi4 #(
             ar_addr_r   <= axi4_araddr_i[31:0];
           end
 
-          if ((aw_captured | (axi4_awvalid_i & axi4_awready_o)) &
-              (w_captured  | (axi4_wvalid_i  & axi4_wready_o))) begin
+          if ((aw_captured | (axi4_awvalid_i & axi4_awready_o)) & (w_captured | (axi4_wvalid_i & axi4_wready_o))) begin
             aw_captured <= 1'b0;
             w_captured  <= 1'b0;
-            state       <= AXI_WRITE;
+            state       <= STATE_AXI_WRITE;
           end else if (ar_captured | (axi4_arvalid_i & axi4_arready_o)) begin
             ar_captured <= 1'b0;
-            state       <= AXI_READ;
+            state       <= STATE_AXI_READ;
           end
         end
 
-        AXI_WRITE: begin
+        STATE_AXI_WRITE: begin
           if (bus_ack | bus_err) begin
             axi4_bresp_o  <= bus_err ? AXI_RESP_SLVERR : AXI_RESP_OKAY;
             axi4_bvalid_o <= 1'b1;
-            state         <= AXI_WRESP;
+            state         <= STATE_AXI_WRESP;
           end
         end
 
-        AXI_WRESP: begin
+        STATE_AXI_WRESP: begin
           if (axi4_bready_i) begin
             axi4_bvalid_o <= 1'b0;
-            state         <= AXI_IDLE;
+            state         <= STATE_AXI_IDLE;
           end
         end
 
-        AXI_READ: begin
+        STATE_AXI_READ: begin
           if (bus_ack | bus_err) begin
             axi4_rdata_o  <= bus_data_out;
             axi4_rresp_o  <= bus_err ? AXI_RESP_SLVERR : AXI_RESP_OKAY;
             axi4_rvalid_o <= 1'b1;
-            state         <= AXI_RDATA;
+            state         <= STATE_AXI_RDATA;
           end
         end
 
-        AXI_RDATA: begin
+        STATE_AXI_RDATA: begin
           if (axi4_rready_i) begin
             axi4_rvalid_o <= 1'b0;
-            state         <= AXI_IDLE;
+            state         <= STATE_AXI_IDLE;
           end
         end
 
         default: begin
-          state <= AXI_IDLE;
+          state <= STATE_AXI_IDLE;
         end
       endcase
     end
   end
 
+  // Connect decoded bus accesses to the endpoint bank.
   peripheral_mpi_buffer #(
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
     .SIZE          (SIZE),
     .N             (N)
-  ) mpi_buffer (
+  ) u_mpi_buffer (
     .clk(clk),
     .rst(rst),
 

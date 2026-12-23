@@ -38,25 +38,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the APB4 master pinout without a behavioral implementation.
 module peripheral_bfm_master_apb4 #(
+  // APB4 bus dimensions and interface configuration.
   parameter PADDR_SIZE = 32,
   parameter PDATA_SIZE = 32
 ) (
   // Global Signals
-  input wire PCLK,
-  input wire PRESETn,
+  input wire pclk,
+  input wire preset_n,
 
   // APB4 Master Interface
-  output reg                      PSEL,
-  output reg                      PENABLE,
-  output reg [PADDR_SIZE    -1:0] PADDR,
-  output reg                      PWRITE,
-  output reg [PDATA_SIZE    -1:0] PWDATA,
-  output reg [PDATA_SIZE/8  -1:0] PSTRB,
-  output reg [               2:0] PPROT,
+  output reg                      psel,
+  output reg                      penable,
+  output reg [PADDR_SIZE    -1:0] paddr,
+  output reg                      pwrite,
+  output reg [PDATA_SIZE    -1:0] pwdata,
+  output reg [PDATA_SIZE/8  -1:0] pstrb,
+  output reg [               2:0] pprot,
 
-  input wire [PDATA_SIZE    -1:0] PRDATA,
-  input wire                      PREADY,
-  input wire                      PSLVERR
+  // APB4 read data and completion signals.
+  input wire [PDATA_SIZE    -1:0] prdata,
+  input wire                      pready,
+  input wire                      pslverr
 );
 endmodule  // peripheral_bfm_master_apb4

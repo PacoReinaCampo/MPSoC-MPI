@@ -38,9 +38,11 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Carry an MPI request, its expected result and the observed response.
 class peripheral_uvm_sequence_item extends uvm_sequence_item;
   `uvm_object_utils(peripheral_uvm_sequence_item)
 
+  // Access direction, payload, expected response and post-transfer delay.
   logic [  BB_WE_WIDTH-1:0] we;
   logic [BB_ADDR_WIDTH-1:0] addr;
   logic [BB_DATA_WIDTH-1:0] wdata;
@@ -48,7 +50,10 @@ class peripheral_uvm_sequence_item extends uvm_sequence_item;
   logic [BB_DATA_WIDTH-1:0] exp_data;
   int                       post_delay;
 
-  function new(string name = "peripheral_uvm_sequence_item");
+  // Initialize the UVM object with its registered name.
+  function new(
+  // Instance name passed to the UVM base constructor.
+               input string name = "peripheral_uvm_sequence_item");
     super.new(name);
   endfunction
 endclass

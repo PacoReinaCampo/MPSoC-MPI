@@ -41,67 +41,73 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Expose the packaged AHB4 interface of the MPI peripheral.
 
 entity peripheral_mpi_ahb4_vhdl is
   port (
     -- Common and peripheral signals
-    clk                       : in  std_logic;
-    rst                       : in  std_logic;
-    noc_out_flit              : out std_logic_vector(31 downto 0);
-    noc_out_last              : out std_logic_vector(0 downto 0);
-    noc_out_valid             : out std_logic_vector(0 downto 0);
-    noc_out_ready             : in  std_logic_vector(0 downto 0);
-    noc_in_flit               : in  std_logic_vector(31 downto 0);
-    noc_in_last               : in  std_logic_vector(0 downto 0);
-    noc_in_valid              : in  std_logic_vector(0 downto 0);
-    noc_in_ready              : out std_logic_vector(0 downto 0);
-    irq                       : out std_logic;
+    clk           : in    std_logic;
+    rst           : in    std_logic;
+    noc_out_flit  : out   std_logic_vector(31 downto 0);
+    noc_out_last  : out   std_logic_vector(0 downto 0);
+    noc_out_valid : out   std_logic_vector(0 downto 0);
+    noc_out_ready : in    std_logic_vector(0 downto 0);
+    noc_in_flit   : in    std_logic_vector(31 downto 0);
+    noc_in_last   : in    std_logic_vector(0 downto 0);
+    noc_in_valid  : in    std_logic_vector(0 downto 0);
+    noc_in_ready  : out   std_logic_vector(0 downto 0);
+    irq           : out   std_logic;
 
     -- AHB4 slave interface
-    s_ahb4_hsel               : in  std_logic;
-    s_ahb4_haddr              : in  std_logic_vector(31 downto 0);
-    s_ahb4_hwdata             : in  std_logic_vector(31 downto 0);
-    s_ahb4_hwrite             : in  std_logic;
-    s_ahb4_hsize              : in  std_logic_vector(2 downto 0);
-    s_ahb4_hburst             : in  std_logic_vector(2 downto 0);
-    s_ahb4_hprot              : in  std_logic_vector(3 downto 0);
-    s_ahb4_htrans             : in  std_logic_vector(1 downto 0);
-    s_ahb4_hmastlock          : in  std_logic;
-    s_ahb4_hrdata             : out std_logic_vector(31 downto 0);
-    s_ahb4_hreadyout          : out std_logic;
-    s_ahb4_hresp              : out std_logic
+    s_ahb4_hsel      : in    std_logic;
+    s_ahb4_haddr     : in    std_logic_vector(31 downto 0);
+    s_ahb4_hwdata    : in    std_logic_vector(31 downto 0);
+    s_ahb4_hwrite    : in    std_logic;
+    s_ahb4_hsize     : in    std_logic_vector(2 downto 0);
+    s_ahb4_hburst    : in    std_logic_vector(2 downto 0);
+    s_ahb4_hprot     : in    std_logic_vector(3 downto 0);
+    s_ahb4_htrans    : in    std_logic_vector(1 downto 0);
+    s_ahb4_hmastlock : in    std_logic;
+    s_ahb4_hrdata    : out   std_logic_vector(31 downto 0);
+    s_ahb4_hreadyout : out   std_logic;
+    s_ahb4_hresp     : out   std_logic
   );
 end entity peripheral_mpi_ahb4_vhdl;
 
+-- Adapt the AHB4 signals to the MPI register interface.
+
 architecture rtl of peripheral_mpi_ahb4_vhdl is
+
 begin
 
+  -- Bind the packaged interface to the MPI peripheral.
   u_peripheral : entity work.peripheral_mpi_ahb4
     port map (
-      clk                       => clk,
-      rst                       => rst,
-      noc_out_flit              => noc_out_flit,
-      noc_out_last              => noc_out_last,
-      noc_out_valid             => noc_out_valid,
-      noc_out_ready             => noc_out_ready,
-      noc_in_flit               => noc_in_flit,
-      noc_in_last               => noc_in_last,
-      noc_in_valid              => noc_in_valid,
-      noc_in_ready              => noc_in_ready,
-      ahb4_hsel_i               => s_ahb4_hsel,
-      ahb4_haddr_i              => s_ahb4_haddr,
-      ahb4_hwdata_i             => s_ahb4_hwdata,
-      ahb4_hwrite_i             => s_ahb4_hwrite,
-      ahb4_hsize_i              => s_ahb4_hsize,
-      ahb4_hburst_i             => s_ahb4_hburst,
-      ahb4_hprot_i              => s_ahb4_hprot,
-      ahb4_htrans_i             => s_ahb4_htrans,
-      ahb4_hmastlock_i          => s_ahb4_hmastlock,
-      ahb4_hrdata_o             => s_ahb4_hrdata,
-      ahb4_hready_o             => s_ahb4_hreadyout,
-      ahb4_hresp_o              => s_ahb4_hresp,
-      irq                       => irq
+      clk              => clk,
+      rst              => rst,
+      noc_out_flit     => noc_out_flit,
+      noc_out_last     => noc_out_last,
+      noc_out_valid    => noc_out_valid,
+      noc_out_ready    => noc_out_ready,
+      noc_in_flit      => noc_in_flit,
+      noc_in_last      => noc_in_last,
+      noc_in_valid     => noc_in_valid,
+      noc_in_ready     => noc_in_ready,
+      ahb4_hsel_i      => s_ahb4_hsel,
+      ahb4_haddr_i     => s_ahb4_haddr,
+      ahb4_hwdata_i    => s_ahb4_hwdata,
+      ahb4_hwrite_i    => s_ahb4_hwrite,
+      ahb4_hsize_i     => s_ahb4_hsize,
+      ahb4_hburst_i    => s_ahb4_hburst,
+      ahb4_hprot_i     => s_ahb4_hprot,
+      ahb4_htrans_i    => s_ahb4_htrans,
+      ahb4_hmastlock_i => s_ahb4_hmastlock,
+      ahb4_hrdata_o    => s_ahb4_hrdata,
+      ahb4_hready_o    => s_ahb4_hreadyout,
+      ahb4_hresp_o     => s_ahb4_hresp,
+      irq              => irq
     );
 
 end architecture rtl;

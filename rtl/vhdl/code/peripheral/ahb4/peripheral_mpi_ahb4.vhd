@@ -41,49 +41,61 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Implement the AHB4 interface to the MPI register window.
 
 entity peripheral_mpi_ahb4 is
   generic (
+    -- Bus address and data widths in bits.
     PLEN : integer := 32;
     XLEN : integer := 32;
 
+    -- Configure the network payload and endpoint buffering.
     NOC_FLIT_WIDTH : integer := 32;
     SIZE           : integer := 16;
     N              : integer := 1
-    );
+  );
   port (
-    clk : in std_logic;
-    rst : in std_logic;
+    -- Clock and reset for synchronous transfers.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-    noc_out_last  : out std_logic_vector(N-1 downto 0);
-    noc_out_valid : out std_logic_vector(N-1 downto 0);
-    noc_out_ready : in  std_logic_vector(N-1 downto 0);
+    -- Transmit flits when valid and ready coincide, with last marking the end of a packet.
+    noc_out_flit  : out   std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+    noc_out_last  : out   std_logic_vector(N - 1 downto 0);
+    noc_out_valid : out   std_logic_vector(N - 1 downto 0);
+    noc_out_ready : in    std_logic_vector(N - 1 downto 0);
 
-    noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-    noc_in_last  : in  std_logic_vector(N-1 downto 0);
-    noc_in_valid : in  std_logic_vector(N-1 downto 0);
-    noc_in_ready : out std_logic_vector(N-1 downto 0);
+    -- Receive flits and their last flags subject to backpressure.
+    noc_in_flit  : in    std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+    noc_in_last  : in    std_logic_vector(N - 1 downto 0);
+    noc_in_valid : in    std_logic_vector(N - 1 downto 0);
+    noc_in_ready : out   std_logic_vector(N - 1 downto 0);
 
-    ahb4_hsel_i      : in std_logic;
-    ahb4_haddr_i     : in std_logic_vector(PLEN-1 downto 0);
-    ahb4_hwdata_i    : in std_logic_vector(XLEN-1 downto 0);
-    ahb4_hwrite_i    : in std_logic;
-    ahb4_hsize_i     : in std_logic_vector(2 downto 0);
-    ahb4_hburst_i    : in std_logic_vector(2 downto 0);
-    ahb4_hprot_i     : in std_logic_vector(3 downto 0);
-    ahb4_htrans_i    : in std_logic_vector(1 downto 0);
-    ahb4_hmastlock_i : in std_logic;
+    -- AHB selection, address and transfer attributes.
+    ahb4_hsel_i      : in    std_logic;
+    ahb4_haddr_i     : in    std_logic_vector(PLEN - 1 downto 0);
+    ahb4_hwdata_i    : in    std_logic_vector(XLEN - 1 downto 0);
+    ahb4_hwrite_i    : in    std_logic;
+    ahb4_hsize_i     : in    std_logic_vector(2 downto 0);
+    ahb4_hburst_i    : in    std_logic_vector(2 downto 0);
+    ahb4_hprot_i     : in    std_logic_vector(3 downto 0);
+    ahb4_htrans_i    : in    std_logic_vector(1 downto 0);
+    ahb4_hmastlock_i : in    std_logic;
 
-    ahb4_hrdata_o : out std_logic_vector(XLEN-1 downto 0);
-    ahb4_hready_o : out std_logic;
-    ahb4_hresp_o  : out std_logic;
+    -- AHB read data, completion and response.
+    ahb4_hrdata_o : out   std_logic_vector(XLEN - 1 downto 0);
+    ahb4_hready_o : out   std_logic;
+    ahb4_hresp_o  : out   std_logic;
 
-    irq : out std_logic
-    );
-end peripheral_mpi_ahb4;
+    -- Interrupt indication from the MPI endpoint logic.
+    irq : out   std_logic
+  );
+end entity peripheral_mpi_ahb4;
+
+-- Adapt the AHB4 signals to the MPI register interface.
 
 architecture rtl of peripheral_mpi_ahb4 is
 
@@ -93,36 +105,41 @@ architecture rtl of peripheral_mpi_ahb4 is
 
   component peripheral_mpi_buffer
     generic (
+      -- Configure the network payload and endpoint buffering.
       NOC_FLIT_WIDTH : integer := 32;
       SIZE           : integer := 16;
       N              : integer := 1
-      );
+    );
     port (
-      clk : in std_logic;
-      rst : in std_logic;
+      -- Clock and reset for synchronous transfers.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      noc_out_flit  : out std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_out_last  : out std_logic_vector(N-1 downto 0);
-      noc_out_valid : out std_logic_vector(N-1 downto 0);
-      noc_out_ready : in  std_logic_vector(N-1 downto 0);
+      -- Transmit flits when valid and ready coincide, with last marking the end of a packet.
+      noc_out_flit  : out   std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_out_last  : out   std_logic_vector(N - 1 downto 0);
+      noc_out_valid : out   std_logic_vector(N - 1 downto 0);
+      noc_out_ready : in    std_logic_vector(N - 1 downto 0);
 
-      noc_in_flit  : in  std_logic_vector(N*NOC_FLIT_WIDTH-1 downto 0);
-      noc_in_last  : in  std_logic_vector(N-1 downto 0);
-      noc_in_valid : in  std_logic_vector(N-1 downto 0);
-      noc_in_ready : out std_logic_vector(N-1 downto 0);
+      -- Receive flits and their last flags subject to backpressure.
+      noc_in_flit  : in    std_logic_vector(N * NOC_FLIT_WIDTH - 1 downto 0);
+      noc_in_last  : in    std_logic_vector(N - 1 downto 0);
+      noc_in_valid : in    std_logic_vector(N - 1 downto 0);
+      noc_in_ready : out   std_logic_vector(N - 1 downto 0);
 
       -- Bus side (generic)
-      bus_addr     : in  std_logic_vector(31 downto 0);
-      bus_we       : in  std_logic;
-      bus_en       : in  std_logic;
-      bus_data_in  : in  std_logic_vector(31 downto 0);
-      bus_data_out : out std_logic_vector(31 downto 0);
-      bus_ack      : out std_logic;
-      bus_err      : out std_logic;
+      bus_addr     : in    std_logic_vector(31 downto 0);
+      bus_we       : in    std_logic;
+      bus_en       : in    std_logic;
+      bus_data_in  : in    std_logic_vector(31 downto 0);
+      bus_data_out : out   std_logic_vector(31 downto 0);
+      bus_ack      : out   std_logic;
+      bus_err      : out   std_logic;
 
-      irq : out std_logic
-      );
-  end component;
+      -- Interrupt indication from the MPI endpoint logic.
+      irq : out   std_logic
+    );
+  end component peripheral_mpi_buffer;
 
   ------------------------------------------------------------------------------
   -- Variables
@@ -145,13 +162,15 @@ architecture rtl of peripheral_mpi_ahb4 is
   signal bus_err      : std_logic;
 
 begin
+
   ------------------------------------------------------------------------------
   -- Module Body
   ------------------------------------------------------------------------------
 
   -- AHB-Lite two-phase (address/data) slave protocol with 2-cycle ERROR response
-  ahb_proc : process (clk)
+  p_ahb : process (clk)
   begin
+
     if rising_edge(clk) then
       if rst = '1' then
         ahb_valid     <= '0';
@@ -178,7 +197,8 @@ begin
         end if;
       end if;
     end if;
-  end process;
+
+  end process p_ahb;
 
   bus_addr      <= ahb_addr;
   bus_we        <= ahb_write;
@@ -191,12 +211,13 @@ begin
                    '1';
   ahb4_hready_o <= ahb4_hready_s;
 
-  mpi_buffer : peripheral_mpi_buffer
+  -- Connect the decoded bus transfer to the shared endpoint buffer.
+  u_mpi_buffer : peripheral_mpi_buffer
     generic map (
       NOC_FLIT_WIDTH => NOC_FLIT_WIDTH,
       SIZE           => SIZE,
       N              => N
-      )
+    )
     port map (
       clk => clk,
       rst => rst,
@@ -221,5 +242,6 @@ begin
       bus_err      => bus_err,
 
       irq => irq
-      );
-end rtl;
+    );
+
+end architecture rtl;

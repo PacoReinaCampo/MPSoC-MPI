@@ -39,51 +39,53 @@
 //   Stefan Wallentowitz <stefan.wallentowitz@tum.de>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the Wishbone bus to the MPI network interface.
 module peripheral_mpi_wb_verilog (
   // Common and peripheral signals
-  input  wire         clk,
-  input  wire         rst,
-  output wire [ 31:0] noc_out_flit,
-  output wire [  0:0] noc_out_last,
-  output wire [  0:0] noc_out_valid,
-  input  wire [  0:0] noc_out_ready,
-  input  wire [ 31:0] noc_in_flit,
-  input  wire [  0:0] noc_in_last,
-  input  wire [  0:0] noc_in_valid,
-  output wire [  0:0] noc_in_ready,
-  output wire         irq,
+  input  wire        clk,
+  input  wire        rst,
+  output wire [31:0] noc_out_flit,
+  output wire [ 0:0] noc_out_last,
+  output wire [ 0:0] noc_out_valid,
+  input  wire [ 0:0] noc_out_ready,
+  input  wire [31:0] noc_in_flit,
+  input  wire [ 0:0] noc_in_last,
+  input  wire [ 0:0] noc_in_valid,
+  output wire [ 0:0] noc_in_ready,
+  output wire        irq,
 
   // Wishbone slave interface
-  input  wire [ 31:0] s_wb_adr,
-  input  wire         s_wb_we,
-  input  wire         s_wb_cyc,
-  input  wire         s_wb_stb,
-  input  wire [ 31:0] s_wb_dat_mosi,
-  output wire [ 31:0] s_wb_dat_miso,
-  output wire         s_wb_ack,
-  output wire         s_wb_err
+  input  wire [31:0] s_wb_adr,
+  input  wire        s_wb_we,
+  input  wire        s_wb_cyc,
+  input  wire        s_wb_stb,
+  input  wire [31:0] s_wb_dat_mosi,
+  output wire [31:0] s_wb_dat_miso,
+  output wire        s_wb_ack,
+  output wire        s_wb_err
 );
 
+  // Connect the packaged interface to the MPI adapter.
   peripheral_mpi_wb u_peripheral (
-    .clk                    (clk),
-    .rst                    (rst),
-    .noc_out_flit           (noc_out_flit),
-    .noc_out_last           (noc_out_last),
-    .noc_out_valid          (noc_out_valid),
-    .noc_out_ready          (noc_out_ready),
-    .noc_in_flit            (noc_in_flit),
-    .noc_in_last            (noc_in_last),
-    .noc_in_valid           (noc_in_valid),
-    .noc_in_ready           (noc_in_ready),
-    .wb_adr_i               (s_wb_adr),
-    .wb_we_i                (s_wb_we),
-    .wb_cyc_i               (s_wb_cyc),
-    .wb_stb_i               (s_wb_stb),
-    .wb_dat_i               (s_wb_dat_mosi),
-    .wb_dat_o               (s_wb_dat_miso),
-    .wb_ack_o               (s_wb_ack),
-    .wb_err_o               (s_wb_err),
-    .irq                    (irq)
+    .clk          (clk),
+    .rst          (rst),
+    .noc_out_flit (noc_out_flit),
+    .noc_out_last (noc_out_last),
+    .noc_out_valid(noc_out_valid),
+    .noc_out_ready(noc_out_ready),
+    .noc_in_flit  (noc_in_flit),
+    .noc_in_last  (noc_in_last),
+    .noc_in_valid (noc_in_valid),
+    .noc_in_ready (noc_in_ready),
+    .wb_adr_i     (s_wb_adr),
+    .wb_we_i      (s_wb_we),
+    .wb_cyc_i     (s_wb_cyc),
+    .wb_stb_i     (s_wb_stb),
+    .wb_dat_i     (s_wb_dat_mosi),
+    .wb_dat_o     (s_wb_dat_miso),
+    .wb_ack_o     (s_wb_ack),
+    .wb_err_o     (s_wb_err),
+    .irq          (irq)
   );
 
 endmodule

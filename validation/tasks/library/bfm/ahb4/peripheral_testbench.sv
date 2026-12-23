@@ -42,35 +42,43 @@
 
 import peripheral_ahb4_pkg::*;
 
-module peripheral_testbench;
+// Run the protocol checks through a shared bus interface.
+module peripheral_tb;
+  // Free-running clock shared by the test driver and the design.
   bit hclk;
 
-  always #5 hclk = ~hclk;
+  // Toggle the bus clock every five simulation time units.
+  always #5 begin : p_clock
+    hclk = ~hclk;
+  end
 
-  peripheral_design_if vif (hclk);
+  // Share clocked stimulus and sampled outputs with the driver tasks.
+  peripheral_design_if u_vif (hclk);
 
-  peripheral_design dut (
-    .hclk     (vif.hclk),
-    .hresetn  (vif.hresetn),
-    .hsel     (vif.hsel),
-    .haddr    (vif.haddr),
-    .htrans   (vif.htrans),
-    .hwrite   (vif.hwrite),
-    .hsize    (vif.hsize),
-    .hburst   (vif.hburst),
-    .hprot    (vif.hprot),
-    .hmastlock(vif.hmastlock),
-    .hwdata   (vif.hwdata),
-    .hready   (vif.hready),
-    .hreadyout(vif.hreadyout),
-    .hresp    (vif.hresp),
-    .hrdata   (vif.hrdata)
+  // Route the stimulus to the selected design and collect its outputs.
+  peripheral_design u_dut (
+    .hclk     (u_vif.hclk),
+    .hresetn  (u_vif.hresetn),
+    .hsel     (u_vif.hsel),
+    .haddr    (u_vif.haddr),
+    .htrans   (u_vif.htrans),
+    .hwrite   (u_vif.hwrite),
+    .hsize    (u_vif.hsize),
+    .hburst   (u_vif.hburst),
+    .hprot    (u_vif.hprot),
+    .hmastlock(u_vif.hmastlock),
+    .hwdata   (u_vif.hwdata),
+    .hready   (u_vif.hready),
+    .hreadyout(u_vif.hreadyout),
+    .hresp    (u_vif.hresp),
+    .hrdata   (u_vif.hrdata)
   );
 
-  initial begin
+  // Run the self-checking stimulus and stop when it returns.
+  initial begin : p_run_tests
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_vif.run();
     $display("Peripheral tasks AHB4 template PASS");
     $finish;
   end

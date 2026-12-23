@@ -46,6 +46,6 @@
 call ../../../../../../../settings64_ghdl.bat
 
 sh system.g
-ghdl -e --std=08 peripheral_noc_traffic_testbench
-ghdl -r --std=08 peripheral_noc_traffic_testbench --ieee-asserts=disable-at-0
+ghdl -e --std=08 peripheral_mpi_core_tb
+ghdl -r --std=08 peripheral_mpi_core_tb --ieee-asserts=disable-at-0
 pause

@@ -38,9 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the Backbone clock and transfer signals between test components.
 interface peripheral_design_if (
+  // Bus clock supplied by the testbench.
   input logic mclk
 );
+  // Backbone request and response signals shared with the DUT.
   logic                     puc_rst;
   logic [BB_ADDR_WIDTH-1:0] per_addr;
   logic [BB_DATA_WIDTH-1:0] per_din;
@@ -49,6 +52,7 @@ interface peripheral_design_if (
   logic [BB_DATA_WIDTH-1:0] per_dout;
   logic                     irq;
 
+  // Initialize request signals and release reset on a falling clock edge.
   task automatic reset_bus;
     puc_rst  = 1'b1;
     per_addr = '0;
@@ -60,12 +64,12 @@ interface peripheral_design_if (
     @(negedge mclk);
   endtask
 
-  task automatic bus_xfer(
-    input  logic [  BB_WE_WIDTH-1:0] we,
-    input  logic [BB_ADDR_WIDTH-1:0] addr,
-    input  logic [BB_DATA_WIDTH-1:0] wdata,
-    output logic [BB_DATA_WIDTH-1:0] rdata
-  );
+  // Issue one Backbone operation and sample the response.
+  task automatic bus_xfer(input logic [BB_WE_WIDTH-1:0] we,  // Independent low and high byte strobes.
+                          input logic [BB_ADDR_WIDTH-1:0] addr,  // Target word address.
+                          input logic [BB_DATA_WIDTH-1:0] wdata,  // Payload supplied on writes.
+                          output logic [BB_DATA_WIDTH-1:0] rdata  // Captured read response.
+                            );
     @(negedge mclk);
     per_addr = addr;
     per_din  = wdata;
@@ -79,7 +83,10 @@ interface peripheral_design_if (
     per_we = 2'b00;
   endtask
 
-  task automatic wait_cycles(input int n);
+  // Count rising clock edges between transfers.
+  task automatic wait_cycles(
+  // Number of rising edges to wait.
+                             input int n);
     repeat (n) @(posedge mclk);
   endtask
 endinterface

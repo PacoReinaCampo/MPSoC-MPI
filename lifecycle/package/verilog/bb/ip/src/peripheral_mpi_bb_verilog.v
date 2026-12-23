@@ -39,45 +39,47 @@
 //   Stefan Wallentowitz <stefan.wallentowitz@tum.de>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the BackBone bus to the MPI network interface.
 module peripheral_mpi_bb_verilog (
   // Common and peripheral signals
-  input  wire         mclk,
-  input  wire         puc_rst,
-  output wire [ 31:0] noc_out_flit,
-  output wire [  0:0] noc_out_last,
-  output wire [  0:0] noc_out_valid,
-  input  wire [  0:0] noc_out_ready,
-  input  wire [ 31:0] noc_in_flit,
-  input  wire [  0:0] noc_in_last,
-  input  wire [  0:0] noc_in_valid,
-  output wire [  0:0] noc_in_ready,
-  output wire         irq,
+  input  wire        mclk,
+  input  wire        puc_rst,
+  output wire [31:0] noc_out_flit,
+  output wire [ 0:0] noc_out_last,
+  output wire [ 0:0] noc_out_valid,
+  input  wire [ 0:0] noc_out_ready,
+  input  wire [31:0] noc_in_flit,
+  input  wire [ 0:0] noc_in_last,
+  input  wire [ 0:0] noc_in_valid,
+  output wire [ 0:0] noc_in_ready,
+  output wire        irq,
 
   // BB slave interface
-  input  wire [ 13:0] s_bb_addr,
-  input  wire [ 15:0] s_bb_din,
-  input  wire         s_bb_en,
-  input  wire [  1:0] s_bb_we,
-  output wire [ 15:0] s_bb_dout
+  input  wire [13:0] s_bb_addr,
+  input  wire [15:0] s_bb_din,
+  input  wire        s_bb_en,
+  input  wire [ 1:0] s_bb_we,
+  output wire [15:0] s_bb_dout
 );
 
+  // Connect the packaged interface to the MPI adapter.
   peripheral_mpi_bb u_peripheral (
-    .mclk                   (mclk),
-    .puc_rst                (puc_rst),
-    .noc_out_flit           (noc_out_flit),
-    .noc_out_last           (noc_out_last),
-    .noc_out_valid          (noc_out_valid),
-    .noc_out_ready          (noc_out_ready),
-    .noc_in_flit            (noc_in_flit),
-    .noc_in_last            (noc_in_last),
-    .noc_in_valid           (noc_in_valid),
-    .noc_in_ready           (noc_in_ready),
-    .per_addr               (s_bb_addr),
-    .per_din                (s_bb_din),
-    .per_en                 (s_bb_en),
-    .per_we                 (s_bb_we),
-    .per_dout               (s_bb_dout),
-    .irq                    (irq)
+    .mclk         (mclk),
+    .puc_rst      (puc_rst),
+    .noc_out_flit (noc_out_flit),
+    .noc_out_last (noc_out_last),
+    .noc_out_valid(noc_out_valid),
+    .noc_out_ready(noc_out_ready),
+    .noc_in_flit  (noc_in_flit),
+    .noc_in_last  (noc_in_last),
+    .noc_in_valid (noc_in_valid),
+    .noc_in_ready (noc_in_ready),
+    .per_addr     (s_bb_addr),
+    .per_din      (s_bb_din),
+    .per_en       (s_bb_en),
+    .per_we       (s_bb_we),
+    .per_dout     (s_bb_dout),
+    .irq          (irq)
   );
 
 endmodule

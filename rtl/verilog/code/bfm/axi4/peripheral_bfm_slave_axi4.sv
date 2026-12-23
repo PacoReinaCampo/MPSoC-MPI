@@ -38,10 +38,11 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the AXI4 slave pinout without a behavioral implementation.
 module peripheral_bfm_slave_axi4 (
   // Global Signals
   input wire aclk,
-  input wire aresetn,  // Active LOW
+  input wire aresetn, // Active LOW
 
   // Write Address Channel
   input  wire [ 3:0] awid,     // Address Write ID
@@ -64,10 +65,10 @@ module peripheral_bfm_slave_axi4 (
   output reg         wready,  // Write Ready
 
   // Write Response Channel
-  output reg  [ 3:0] bid,     // Response ID
-  output reg  [ 1:0] bresp,   // Write Response
-  output reg         bvalid,  // Write Response Valid
-  input  wire        bready,  // Response Ready
+  output reg  [3:0] bid,     // Response ID
+  output reg  [1:0] bresp,   // Write Response
+  output reg        bvalid,  // Write Response Valid
+  input  wire       bready,  // Response Ready
 
   // Read Address Channel
   input  wire [ 3:0] arid,     // Read Address ID
@@ -81,11 +82,11 @@ module peripheral_bfm_slave_axi4 (
   output reg         arready,  // Read Address Ready
 
   // Read Data Channel
-  output reg  [ 3:0] rid,      // Read ID
-  output reg  [31:0] rdata,    // Read Data
-  output reg  [ 1:0] rresp,    // Read Response
-  output reg         rlast,    // Read Last
-  output reg         rvalid,   // Read Valid
-  input  wire        rready    // Read Ready
+  output reg  [ 3:0] rid,     // Read ID
+  output reg  [31:0] rdata,   // Read Data
+  output reg  [ 1:0] rresp,   // Read Response
+  output reg         rlast,   // Read Last
+  output reg         rvalid,  // Read Valid
+  input  wire        rready   // Read Ready
 );
 endmodule  // peripheral_bfm_slave_axi4

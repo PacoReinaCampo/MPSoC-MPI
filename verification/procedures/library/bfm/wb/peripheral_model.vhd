@@ -39,126 +39,167 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
 
+-- Share the Wishbone reference definitions used by the transaction checks.
 package peripheral_types_model_pkg is
 
   component peripheral_types_model is
     generic (
-    MEM_DEPTH : positive := 64
+      -- Storage capacity in words.
+      MEM_DEPTH : positive := 64
     );
     port (
-    wb_clk_i : in  std_logic;
-    wb_rst_i : in  std_logic;
+      -- Wishbone clock, reset and transfer signals.
+      wb_clk_i : in    std_logic;
+      wb_rst_i : in    std_logic;
 
-    wb_adr_i : in  std_logic_vector(WB_ADDR_WIDTH - 1 downto 0);
-    wb_dat_i : in  std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
-    wb_sel_i : in  std_logic_vector(WB_SEL_WIDTH - 1 downto 0);
-    wb_we_i  : in  std_logic;
-    wb_cyc_i : in  std_logic;
-    wb_stb_i : in  std_logic;
-    wb_cti_i : in  std_logic_vector(2 downto 0);
-    wb_bte_i : in  std_logic_vector(1 downto 0);
+      -- Wishbone request and data connections.
+      wb_adr_i : in    std_logic_vector(WB_ADDR_WIDTH - 1 downto 0);
+      wb_dat_i : in    std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+      wb_sel_i : in    std_logic_vector(WB_SEL_WIDTH - 1 downto 0);
+      wb_we_i  : in    std_logic;
+      wb_cyc_i : in    std_logic;
+      wb_stb_i : in    std_logic;
+      wb_cti_i : in    std_logic_vector(2 downto 0);
+      wb_bte_i : in    std_logic_vector(1 downto 0);
 
-    wb_dat_o : out std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
-    wb_ack_o : out std_logic;
-    wb_err_o : out std_logic;
-    wb_rty_o : out std_logic
+      -- Wishbone read data and transfer status.
+      wb_dat_o : out   std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+      wb_ack_o : out   std_logic;
+      wb_err_o : out   std_logic;
+      wb_rty_o : out   std_logic
     );
   end component peripheral_types_model;
 
-  procedure check_wb_resp(
-    constant label_s    : in string;
-    constant dut_ack    : in std_logic;
-    constant ref_ack    : in std_logic;
-    constant exp_ack    : in std_logic;
-    constant dut_err    : in std_logic;
-    constant ref_err    : in std_logic;
-    constant exp_err    : in std_logic;
-    constant check_data : in boolean;
-    constant dut_data   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
-    constant ref_data   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
-    constant exp_data   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0)
+  -- Compare the Wishbone response with the expected transaction result.
+
+  procedure check_wb_resp (
+    -- Diagnostic context and response values for the comparison.
+    constant LABEL_S    : in string;
+    constant DUT_ACK    : in std_logic;
+    constant REF_ACK    : in std_logic;
+    constant EXP_ACK    : in std_logic;
+    constant DUT_ERR    : in std_logic;
+    constant REF_ERR    : in std_logic;
+    constant EXP_ERR    : in std_logic;
+    constant CHECK_DATA : in boolean;
+    constant DUT_DATA   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+    constant REF_DATA   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+    constant EXP_DATA   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0)
   );
 
 end package peripheral_types_model_pkg;
 
+-- Implement the subprograms declared in the package interface.
+
 package body peripheral_types_model_pkg is
-  procedure check_wb_resp(
-    constant label_s    : in string;
-    constant dut_ack    : in std_logic;
-    constant ref_ack    : in std_logic;
-    constant exp_ack    : in std_logic;
-    constant dut_err    : in std_logic;
-    constant ref_err    : in std_logic;
-    constant exp_err    : in std_logic;
-    constant check_data : in boolean;
-    constant dut_data   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
-    constant ref_data   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
-    constant exp_data   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0)
+
+  -- Compare the Wishbone response with the expected transaction result.
+
+  procedure check_wb_resp (
+    -- Diagnostic context and response values for the comparison.
+    constant LABEL_S    : in string;
+    constant DUT_ACK    : in std_logic;
+    constant REF_ACK    : in std_logic;
+    constant EXP_ACK    : in std_logic;
+    constant DUT_ERR    : in std_logic;
+    constant REF_ERR    : in std_logic;
+    constant EXP_ERR    : in std_logic;
+    constant CHECK_DATA : in boolean;
+    constant DUT_DATA   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+    constant REF_DATA   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+    constant EXP_DATA   : in std_logic_vector(WB_DATA_WIDTH - 1 downto 0)
   ) is
   begin
-    assert dut_ack = exp_ack and ref_ack = exp_ack
-      report "WB ack_o mismatch in " & label_s severity failure;
-    assert dut_err = exp_err and ref_err = exp_err
-      report "WB err_o mismatch in " & label_s severity failure;
-    if check_data and exp_err = '0' then
-      assert dut_data = exp_data and ref_data = exp_data
-        report "WB dat_o mismatch in " & label_s &
-               " dut=" & to_hstring(dut_data) & " exp=" & to_hstring(exp_data)
+
+    -- Check the acknowledgement for this transfer.
+    a_ack_match : assert DUT_ACK = EXP_ACK and REF_ACK = EXP_ACK
+      report "WB ack_o mismatch in " & LABEL_S severity failure;
+    -- Check the error flag for this transfer.
+    a_err_match : assert DUT_ERR = EXP_ERR and REF_ERR = EXP_ERR
+      report "WB err_o mismatch in " & LABEL_S severity failure;
+
+    if CHECK_DATA and EXP_ERR = '0' then
+      -- Check the DATA for this transfer.
+      a_data_match : assert DUT_DATA = EXP_DATA and REF_DATA = EXP_DATA
+        report "WB dat_o mismatch in " & LABEL_S &
+               " dut=" & to_hstring(DUT_DATA) & " exp=" & to_hstring(EXP_DATA)
         severity failure;
     end if;
-  end procedure;
+
+  end procedure check_wb_resp;
+
 end package body peripheral_types_model_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_wb_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_wb_pkg.all;
+
+-- Provide the reference response for Wishbone transfers.
 
 entity peripheral_types_model is
   generic (
+    -- Storage capacity in words.
     MEM_DEPTH : positive := 64
   );
   port (
-    wb_clk_i : in  std_logic;
-    wb_rst_i : in  std_logic;
+    -- Wishbone clock, reset and transfer signals.
+    wb_clk_i : in    std_logic;
+    wb_rst_i : in    std_logic;
 
-    wb_adr_i : in  std_logic_vector(WB_ADDR_WIDTH - 1 downto 0);
-    wb_dat_i : in  std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
-    wb_sel_i : in  std_logic_vector(WB_SEL_WIDTH - 1 downto 0);
-    wb_we_i  : in  std_logic;
-    wb_cyc_i : in  std_logic;
-    wb_stb_i : in  std_logic;
-    wb_cti_i : in  std_logic_vector(2 downto 0);
-    wb_bte_i : in  std_logic_vector(1 downto 0);
+    -- Wishbone request and data connections.
+    wb_adr_i : in    std_logic_vector(WB_ADDR_WIDTH - 1 downto 0);
+    wb_dat_i : in    std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+    wb_sel_i : in    std_logic_vector(WB_SEL_WIDTH - 1 downto 0);
+    wb_we_i  : in    std_logic;
+    wb_cyc_i : in    std_logic;
+    wb_stb_i : in    std_logic;
+    wb_cti_i : in    std_logic_vector(2 downto 0);
+    wb_bte_i : in    std_logic_vector(1 downto 0);
 
-    wb_dat_o : out std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
-    wb_ack_o : out std_logic;
-    wb_err_o : out std_logic;
-    wb_rty_o : out std_logic
+    -- Wishbone read data and transfer status.
+    wb_dat_o : out   std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+    wb_ack_o : out   std_logic;
+    wb_err_o : out   std_logic;
+    wb_rty_o : out   std_logic
   );
 end entity peripheral_types_model;
 
+-- Model the Wishbone target registers and transfer responses.
+
 architecture behavioral of peripheral_types_model is
+
+  -- Word array indexed by the decoded bus address.
+
   type mem_t is array (0 to MEM_DEPTH - 1) of std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
-  signal memory   : mem_t := (others => (others => '0'));
-  signal dat_o_q  : std_logic_vector(WB_DATA_WIDTH - 1 downto 0) := (others => '0');
-  signal ack_o_q  : std_logic := '0';
-  signal err_o_q  : std_logic := '0';
+
+  -- Data storage for the bus target.
+  signal memory  : mem_t                                        := (others => (others => '0'));
+  signal dat_o_q : std_logic_vector(WB_DATA_WIDTH - 1 downto 0) := (others => '0');
+  signal ack_o_q : std_logic                                    := '0';
+  signal err_o_q : std_logic                                    := '0';
+
 begin
+
   wb_dat_o <= dat_o_q;
   wb_ack_o <= ack_o_q;
   wb_err_o <= err_o_q;
   wb_rty_o <= '0';
 
-  process (wb_clk_i, wb_rst_i)
+  -- Update bus state on the active clock edge and honor reset priority.
+  p_registers : process (wb_clk_i, wb_rst_i)
+
+    -- Index into the selected buffer or register bank.
     variable idx      : integer range 0 to MEM_DEPTH - 1;
     variable addr_oob : boolean;
     variable word_v   : std_logic_vector(WB_DATA_WIDTH - 1 downto 0);
+
   begin
+
     if wb_rst_i = '1' then
       memory  <= (others => (others => '0'));
       dat_o_q <= (others => '0');
@@ -177,11 +218,15 @@ begin
           ack_o_q <= '1';
           if wb_we_i = '1' then
             word_v := memory(idx);
+
             for b in 0 to WB_SEL_WIDTH - 1 loop
+
               if wb_sel_i(b) = '1' then
                 word_v(8 * b + 7 downto 8 * b) := wb_dat_i(8 * b + 7 downto 8 * b);
               end if;
+
             end loop;
+
             memory(idx) <= word_v;
           else
             dat_o_q <= memory(idx);
@@ -189,5 +234,7 @@ begin
         end if;
       end if;
     end if;
-  end process;
+
+  end process p_registers;
+
 end architecture behavioral;

@@ -38,22 +38,33 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect transaction generation and observation to the scoreboard.
 class peripheral_uvm_environment extends uvm_env;
   `uvm_component_utils(peripheral_uvm_environment)
+  // Stimulus and checking components connected by the environment.
   peripheral_uvm_agent      agent;
   peripheral_uvm_scoreboard scoreboard;
 
-  function new(string name = "environment", uvm_component parent = null);
+  // Bind the component to its parent in the UVM hierarchy.
+  function new(input string name = "environment",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null  // Owning UVM component.
+                 );
     super.new(name, parent);
   endfunction
 
-  function void build_phase(uvm_phase phase);
+  // Resolve component dependencies during UVM construction.
+  function void build_phase(
+  // Build phase for creating components and retrieving configuration.
+                            input uvm_phase phase);
     super.build_phase(phase);
     agent      = peripheral_uvm_agent::type_id::create("agent", this);
     scoreboard = peripheral_uvm_scoreboard::type_id::create("scoreboard", this);
   endfunction
 
-  function void connect_phase(uvm_phase phase);
+  // Bind transaction ports to their consumers.
+  function void connect_phase(
+  // Connection phase for the analysis and sequence ports.
+                              input uvm_phase phase);
     agent.monitor.item_collect_port.connect(scoreboard.item_collect_export);
   endfunction
 endclass

@@ -39,40 +39,56 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_tl_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_tl_pkg.all;
 
+-- Share the TileLink reference definitions used by the transaction checks.
 package peripheral_types_model_pkg is
 
-  procedure check_mpi_resp(
-    constant label_s  : in string;
-    constant is_write : in std_logic;
-    constant dut_err  : in std_logic;
-    constant exp_err  : in std_logic;
-    constant dut_data : in std_logic_vector(31 downto 0);
-    constant exp_data : in std_logic_vector(31 downto 0)
+  -- Compare the TileLink response with the expected transaction result.
+
+  procedure check_mpi_resp (
+    -- Diagnostic context and response values for the comparison.
+    constant LABEL_S  : in string;
+    constant IS_WRITE : in std_logic;
+    constant DUT_ERR  : in std_logic;
+    constant EXP_ERR  : in std_logic;
+    constant DUT_DATA : in std_logic_vector(31 downto 0);
+    constant EXP_DATA : in std_logic_vector(31 downto 0)
   );
 
 end package peripheral_types_model_pkg;
 
+-- Implement the subprograms declared in the package interface.
+
 package body peripheral_types_model_pkg is
-  procedure check_mpi_resp(
-    constant label_s  : in string;
-    constant is_write : in std_logic;
-    constant dut_err  : in std_logic;
-    constant exp_err  : in std_logic;
-    constant dut_data : in std_logic_vector(31 downto 0);
-    constant exp_data : in std_logic_vector(31 downto 0)
+
+  -- Compare the TileLink response with the expected transaction result.
+
+  procedure check_mpi_resp (
+    -- Diagnostic context and response values for the comparison.
+    constant LABEL_S  : in string;
+    constant IS_WRITE : in std_logic;
+    constant DUT_ERR  : in std_logic;
+    constant EXP_ERR  : in std_logic;
+    constant DUT_DATA : in std_logic_vector(31 downto 0);
+    constant EXP_DATA : in std_logic_vector(31 downto 0)
   ) is
   begin
-    assert dut_err = exp_err
-      report "MPI TL " & label_s & " err mismatch" severity failure;
-    if is_write = '0' and exp_err = '0' then
-      assert dut_data = exp_data
-        report "MPI TL " & label_s & " data mismatch: got " & to_hstring(dut_data) &
-               " expected " & to_hstring(exp_data)
+
+    -- Check the error flag for this transfer.
+    a_err_match : assert DUT_ERR = EXP_ERR
+      report "MPI TL " & LABEL_S & " err mismatch" severity failure;
+
+    if IS_WRITE = '0' and EXP_ERR = '0' then
+      -- Check the DATA for this transfer.
+      a_data_match : assert DUT_DATA = EXP_DATA
+        report "MPI TL " & LABEL_S & " data mismatch: got " & to_hstring(DUT_DATA) &
+               " expected " & to_hstring(EXP_DATA)
         severity failure;
     end if;
-  end procedure;
+
+  end procedure check_mpi_resp;
+
 end package body peripheral_types_model_pkg;

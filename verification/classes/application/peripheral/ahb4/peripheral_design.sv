@@ -40,11 +40,14 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Exercise the AHB MPI wrapper with a closed NoC loopback path.
 module peripheral_design #(
+  // Flit width, buffer size and number of MPI endpoints.
   parameter NOC_FLIT_WIDTH = 32,
   parameter SIZE           = 16,
   parameter N              = 1
 ) (
+  // AHB request, data and handshake signals.
   input  logic        clk,
   input  logic        rst,
   input  logic        ahb4_hsel_i,
@@ -62,16 +65,18 @@ module peripheral_design #(
   output logic        irq
 );
 
+  // Feed outgoing flits back to the input with the corresponding ready and valid signals.
   logic [N*NOC_FLIT_WIDTH-1:0] noc_loop_flit;
   logic [N               -1:0] noc_loop_last;
   logic [N               -1:0] noc_loop_valid;
   logic [N               -1:0] noc_loop_ready;
 
+  // Loop all output channels back to their matching input channels.
   peripheral_mpi_ahb4 #(
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
     .SIZE          (SIZE),
     .N             (N)
-  ) dut (
+  ) u_dut (
     .clk(clk),
     .rst(rst),
 

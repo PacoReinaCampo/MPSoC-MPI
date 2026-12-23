@@ -40,30 +40,38 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- backbone master interface for bus functional models.
 
 entity peripheral_bfm_master_bb is
   generic (
+    -- Address bits used to index the FIFO.
     AW : integer := 14;
     DW : integer := 16;
     WW : integer := 2
-    );
+  );
   port (
     -- Global Signals
-    mclk    : in std_logic;
-    puc_rst : in std_logic;
+    mclk    : in    std_logic;
+    puc_rst : in    std_logic;
 
     -- BackBone Bus Master Interface
-    per_addr : out std_logic_vector(AW-1 downto 0);
-    per_din  : out std_logic_vector(DW-1 downto 0);
-    per_en   : out std_logic;
-    per_we   : out std_logic_vector(WW-1 downto 0);
+    per_addr : out   std_logic_vector(AW - 1 downto 0);
+    per_din  : out   std_logic_vector(DW - 1 downto 0);
+    per_en   : out   std_logic;
+    per_we   : out   std_logic_vector(WW - 1 downto 0);
 
-    per_dout : in std_logic_vector(DW-1 downto 0)
-    );
-end peripheral_bfm_master_bb;
+    -- Read data returned on the peripheral bus.
+    per_dout : in    std_logic_vector(DW - 1 downto 0)
+  );
+end entity peripheral_bfm_master_bb;
+
+-- Interface stub with no bus drivers.
 
 architecture rtl of peripheral_bfm_master_bb is
+
 begin
-end rtl;
+
+end architecture rtl;

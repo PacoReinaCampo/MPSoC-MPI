@@ -38,22 +38,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Forward completed requests and their responses to the scoreboard.
 class peripheral_monitor;
+  // Virtual interface used to access the AXI4 signals.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) drv2mon;
   mailbox #(peripheral_transaction) mon2scb;
 
-  function new(
-    virtual peripheral_design_if vif,
-    mailbox #(peripheral_transaction) drv2mon,
-    mailbox #(peripheral_transaction) mon2scb
-  );
+  // Connect the interface and transaction channels used by this component.
+  function new(input virtual peripheral_design_if vif,  // Shared interface handle.
+               input mailbox#(peripheral_transaction) drv2mon,  // Transfers completed by the driver.
+               input mailbox#(peripheral_transaction) mon2scb  // Observations sent to the checker.
+                 );
     this.vif     = vif;
     this.drv2mon = drv2mon;
     this.mon2scb = mon2scb;
   endfunction
 
-  task run(int count);
+  // Relay completed transfers to the checker.
+  task run(
+  // Number of transfers to process.
+           input int count);
+    // Current transfer and its response.
     peripheral_transaction tr;
     for (int i = 0; i < count; i++) begin
       drv2mon.get(tr);

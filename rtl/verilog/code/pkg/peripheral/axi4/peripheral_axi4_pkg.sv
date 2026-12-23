@@ -38,9 +38,11 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the AXI4 interface widths and protocol definitions.
 package peripheral_axi4_pkg;
 
-  localparam AXI_ID_WIDTH   = 10;
+  // AXI4 interface constants and bit widths.
+  localparam AXI_ID_WIDTH = 10;
   localparam AXI_ADDR_WIDTH = 64;
   localparam AXI_DATA_WIDTH = 64;
   localparam AXI_STRB_WIDTH = 8;

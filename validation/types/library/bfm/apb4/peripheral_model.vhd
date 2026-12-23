@@ -39,35 +39,43 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_apb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_apb4_pkg.all;
 
+-- Share the APB4 reference definitions used by the transaction checks.
 package peripheral_types_model_pkg is
 
   component peripheral_types_model is
     generic (
-    MEM_DEPTH : positive := 64
+      -- Storage capacity in words.
+      MEM_DEPTH : positive := 64
     );
     port (
-    pclk    : in  std_logic;
-    presetn : in  std_logic;
+      -- APB clock, active-low reset and transfer signals.
+      pclk    : in    std_logic;
+      presetn : in    std_logic;
 
-    paddr   : in  std_logic_vector(PADDR_SIZE - 1 downto 0);
-    pprot   : in  std_logic_vector(2 downto 0);
-    psel    : in  std_logic;
-    penable : in  std_logic;
-    pwrite  : in  std_logic;
-    pwdata  : in  std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pstrb   : in  std_logic_vector(PSTRB_SIZE - 1 downto 0);
+      -- APB address and request control.
+      paddr   : in    std_logic_vector(PADDR_SIZE - 1 downto 0);
+      pprot   : in    std_logic_vector(2 downto 0);
+      psel    : in    std_logic;
+      penable : in    std_logic;
+      pwrite  : in    std_logic;
+      pwdata  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+      pstrb   : in    std_logic_vector(PSTRB_SIZE - 1 downto 0);
 
-    pready  : out std_logic;
-    prdata  : out std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pslverr : out std_logic
+      -- APB completion, read data and error response.
+      pready  : out   std_logic;
+      prdata  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+      pslverr : out   std_logic
     );
   end component peripheral_types_model;
 
+  -- Stimulus and expected response for one transaction.
+
   type bus_tx_t is record
+    -- Transaction fields and expected result.
     is_write : boolean;
     addr     : std_logic_vector(PADDR_SIZE - 1 downto 0);
     strb     : std_logic_vector(PSTRB_SIZE - 1 downto 0);
@@ -75,63 +83,79 @@ package peripheral_types_model_pkg is
     exp_data : std_logic_vector(PDATA_SIZE - 1 downto 0);
     exp_err  : std_logic;
   end record;
+
+  -- Sequence of bus transactions with expected outcomes.
+
   type bus_cases_t is array (natural range <>) of bus_tx_t;
 
-  constant BUS_TEST_VECTOR : bus_cases_t(0 to 6) := (
-    (true,  x"00000004", "1111", x"12345678", x"00000000", PSLVERR_OKAY),
-    (true,  x"00000008", "1111", x"96A55A69", x"00000000", PSLVERR_OKAY),
-    (false, x"00000004", "0000", x"00000000", x"12345678", PSLVERR_OKAY),
-    (true,  x"00000004", "0101", x"00AA00BB", x"00000000", PSLVERR_OKAY),
-    (false, x"00000004", "0000", x"00000000", x"12AA56BB", PSLVERR_OKAY),
-    (false, x"00000008", "0000", x"00000000", x"96A55A69", PSLVERR_OKAY),
-    (false, x"00000400", "0000", x"00000000", x"00000000", PSLVERR_ERROR)
-  );
+  -- Ordered bus stimuli with expected results and timing.
+  constant BUS_TEST_VECTOR : bus_cases_t(0 to 6) := ((true,  x"00000004", "1111", x"12345678", x"00000000", PSLVERR_OKAY), (true,  x"00000008", "1111", x"96A55A69", x"00000000", PSLVERR_OKAY), (false, x"00000004", "0000", x"00000000", x"12345678", PSLVERR_OKAY), (true,  x"00000004", "0101", x"00AA00BB", x"00000000", PSLVERR_OKAY), (false, x"00000004", "0000", x"00000000", x"12AA56BB", PSLVERR_OKAY), (false, x"00000008", "0000", x"00000000", x"96A55A69", PSLVERR_OKAY), (false, x"00000400", "0000", x"00000000", x"00000000", PSLVERR_ERROR));
 
 end package peripheral_types_model_pkg;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.peripheral_apb4_pkg.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.peripheral_apb4_pkg.all;
+
+-- Provide the reference response for APB4 transfers.
 
 entity peripheral_types_model is
   generic (
+    -- Storage capacity in words.
     MEM_DEPTH : positive := 64
   );
   port (
-    pclk    : in  std_logic;
-    presetn : in  std_logic;
+    -- APB clock, active-low reset and transfer signals.
+    pclk    : in    std_logic;
+    presetn : in    std_logic;
 
-    paddr   : in  std_logic_vector(PADDR_SIZE - 1 downto 0);
-    pprot   : in  std_logic_vector(2 downto 0);
-    psel    : in  std_logic;
-    penable : in  std_logic;
-    pwrite  : in  std_logic;
-    pwdata  : in  std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pstrb   : in  std_logic_vector(PSTRB_SIZE - 1 downto 0);
+    -- APB address and request control.
+    paddr   : in    std_logic_vector(PADDR_SIZE - 1 downto 0);
+    pprot   : in    std_logic_vector(2 downto 0);
+    psel    : in    std_logic;
+    penable : in    std_logic;
+    pwrite  : in    std_logic;
+    pwdata  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pstrb   : in    std_logic_vector(PSTRB_SIZE - 1 downto 0);
 
-    pready  : out std_logic;
-    prdata  : out std_logic_vector(PDATA_SIZE - 1 downto 0);
-    pslverr : out std_logic
+    -- APB completion, read data and error response.
+    pready  : out   std_logic;
+    prdata  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pslverr : out   std_logic
   );
 end entity peripheral_types_model;
 
+-- Model the APB4 target registers and transfer responses.
+
 architecture behavioral of peripheral_types_model is
+
+  -- Word array indexed by the decoded bus address.
+
   type mem_t is array (0 to MEM_DEPTH - 1) of std_logic_vector(PDATA_SIZE - 1 downto 0);
-  signal memory    : mem_t := (others => (others => '0'));
-  signal pready_q  : std_logic := '0';
+
+  -- Data storage for the bus target.
+  signal memory    : mem_t                                     := (others => (others => '0'));
+  signal pready_q  : std_logic                                 := '0';
   signal prdata_q  : std_logic_vector(PDATA_SIZE - 1 downto 0) := (others => '0');
-  signal pslverr_q : std_logic := PSLVERR_OKAY;
+  signal pslverr_q : std_logic                                 := PSLVERR_OKAY;
+
 begin
+
   pready  <= pready_q;
   prdata  <= prdata_q;
   pslverr <= pslverr_q;
 
-  process (pclk, presetn)
+  -- Update bus state on the active clock edge and honor reset priority.
+  p_registers : process (pclk, presetn)
+
+    -- Index into the selected buffer or register bank.
     variable idx      : integer range 0 to MEM_DEPTH - 1;
     variable addr_oob : boolean;
     variable word_v   : std_logic_vector(PDATA_SIZE - 1 downto 0);
+
   begin
+
     if presetn = '0' then
       memory    <= (others => (others => '0'));
       pready_q  <= '0';
@@ -158,11 +182,15 @@ begin
         -- APB4 ACCESS phase
         if pwrite = '1' and not addr_oob then
           word_v := memory(idx);
+
           for b in 0 to PSTRB_SIZE - 1 loop
+
             if pstrb(b) = '1' then
               word_v(8 * b + 7 downto 8 * b) := pwdata(8 * b + 7 downto 8 * b);
             end if;
+
           end loop;
+
           memory(idx) <= word_v;
         end if;
         pready_q  <= '0';
@@ -172,5 +200,7 @@ begin
         pslverr_q <= PSLVERR_OKAY;
       end if;
     end if;
-  end process;
+
+  end process p_registers;
+
 end architecture behavioral;

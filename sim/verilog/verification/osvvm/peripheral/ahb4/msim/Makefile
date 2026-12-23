@@ -54,7 +54,7 @@ build:
 	vcom -2008 -f system.vhdl.f
 
 simulate:
-	vsim -c -do run.do work.peripheral_osvvm_testbench
+	vsim -c -do run.do work.peripheral_osvvm_tb
 
 clean:
 	rm -rf work osvvm modelsim.ini transcript *.vcd vsim.wlf

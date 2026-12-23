@@ -38,20 +38,24 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share the APB4 interface widths and protocol definitions.
 package peripheral_apb4_pkg;
 
+  // APB4 interface constants and bit widths.
   localparam PADDR_SIZE = 32;
   localparam PDATA_SIZE = 32;
   localparam PSTRB_SIZE = PDATA_SIZE / 8;
 
   // PPROT
-  localparam [2:0] PPROT_NORMAL     = 3'b000;
+  // APB4 protection attributes.
+  localparam [2:0] PPROT_NORMAL = 3'b000;
   localparam [2:0] PPROT_PRIVILEGED = 3'b001;
-  localparam [2:0] PPROT_NONSECURE  = 3'b010;
-  localparam [2:0] PPROT_INSTR      = 3'b100;
+  localparam [2:0] PPROT_NONSECURE = 3'b010;
+  localparam [2:0] PPROT_INSTR = 3'b100;
 
   // PSLVERR
-  localparam PSLVERR_OKAY  = 1'b0;
+  // APB4 error responses.
+  localparam PSLVERR_OKAY = 1'b0;
   localparam PSLVERR_ERROR = 1'b1;
 
   // Address Test

@@ -38,16 +38,24 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Issue randomized write and read pairs, then probe an unselected address.
 class peripheral_uvm_sequence extends uvm_sequence #(peripheral_uvm_sequence_item);
   `uvm_object_utils(peripheral_uvm_sequence)
+  // Number of write and read pairs before the final unselected access.
   int count = 8;
 
-  function new(string name = "peripheral_uvm_sequence");
+  // Initialize the UVM object with its registered name.
+  function new(
+  // Instance name passed to the UVM base constructor.
+               input string name = "peripheral_uvm_sequence");
     super.new(name);
   endfunction
 
+  // Issue randomized write and read pairs, then probe an unselected address.
   task body();
-    peripheral_uvm_sequence_item wr_item, rd_item;
+    // Separate handles keep the paired requests independent.
+    peripheral_uvm_sequence_item wr_item;
+    peripheral_uvm_sequence_item rd_item;
     for (int i = 0; i < count; i++) begin
       wr_item = peripheral_uvm_sequence_item::type_id::create("wr_item");
       start_item(wr_item);

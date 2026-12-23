@@ -38,19 +38,27 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Forward completed requests and their responses to the scoreboard.
 class peripheral_uvm_monitor extends uvm_monitor;
   `uvm_component_utils(peripheral_uvm_monitor)
 
+  // Receive completed items and publish them to scoreboard subscribers.
   uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_monitor) in_imp;
   uvm_analysis_port #(peripheral_uvm_sequence_item) ap;
 
-  function new(string name = "peripheral_uvm_monitor", uvm_component parent = null);
+  // Bind the component to its parent in the UVM hierarchy.
+  function new(input string name = "peripheral_uvm_monitor",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null  // Owning UVM component.
+                 );
     super.new(name, parent);
     in_imp = new("in_imp", this);
     ap     = new("ap", this);
   endfunction
 
-  function void write(peripheral_uvm_sequence_item item);
+  // Publish the completed transfer to subscribers.
+  function void write(
+  // Transaction published on the analysis port.
+                      input peripheral_uvm_sequence_item item);
     ap.write(item);
   endfunction
 endclass

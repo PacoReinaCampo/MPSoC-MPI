@@ -45,7 +45,7 @@
 @echo off
 call ../../../../../../../settings64_vivado.bat
 
-xelab peripheral_noc_traffic_testbench -prj system.prj -timescale 1ns/1ps
-xsim -R peripheral_noc_traffic_testbench
-findstr /C:"NoC suite PASS" xsim.log >nul || exit /b 1
+xelab peripheral_mpi_core_tb -prj system.prj -timescale 1ns/1ps
+xsim -R peripheral_mpi_core_tb
+findstr /C:"MPI suite PASS" xsim.log >nul || exit /b 1
 pause

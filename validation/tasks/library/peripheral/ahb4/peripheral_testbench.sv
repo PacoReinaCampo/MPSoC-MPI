@@ -42,35 +42,43 @@
 
 import peripheral_ahb4_pkg::*;
 
-module peripheral_testbench;
+// Run the protocol checks through a shared bus interface.
+module peripheral_tb;
+  // Free-running clock shared by the test driver and the design.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always #5 begin : p_clock
+    clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Share clocked stimulus and sampled outputs with the driver tasks.
+  peripheral_design_if u_vif (clk);
 
-  peripheral_design dut (
-    .clk             (vif.clk),
-    .rst             (vif.rst),
-    .ahb4_hsel_i     (vif.ahb4_hsel_i),
-    .ahb4_haddr_i    (vif.ahb4_haddr_i),
-    .ahb4_hwdata_i   (vif.ahb4_hwdata_i),
-    .ahb4_hwrite_i   (vif.ahb4_hwrite_i),
-    .ahb4_hsize_i    (vif.ahb4_hsize_i),
-    .ahb4_hburst_i   (vif.ahb4_hburst_i),
-    .ahb4_hprot_i    (vif.ahb4_hprot_i),
-    .ahb4_htrans_i   (vif.ahb4_htrans_i),
-    .ahb4_hmastlock_i(vif.ahb4_hmastlock_i),
-    .ahb4_hrdata_o   (vif.ahb4_hrdata_o),
-    .ahb4_hready_o   (vif.ahb4_hready_o),
-    .ahb4_hresp_o    (vif.ahb4_hresp_o),
-    .irq             (vif.irq)
+  // Route the stimulus to the selected design and collect its outputs.
+  peripheral_design u_dut (
+    .clk             (u_vif.clk),
+    .rst             (u_vif.rst),
+    .ahb4_hsel_i     (u_vif.ahb4_hsel_i),
+    .ahb4_haddr_i    (u_vif.ahb4_haddr_i),
+    .ahb4_hwdata_i   (u_vif.ahb4_hwdata_i),
+    .ahb4_hwrite_i   (u_vif.ahb4_hwrite_i),
+    .ahb4_hsize_i    (u_vif.ahb4_hsize_i),
+    .ahb4_hburst_i   (u_vif.ahb4_hburst_i),
+    .ahb4_hprot_i    (u_vif.ahb4_hprot_i),
+    .ahb4_htrans_i   (u_vif.ahb4_htrans_i),
+    .ahb4_hmastlock_i(u_vif.ahb4_hmastlock_i),
+    .ahb4_hrdata_o   (u_vif.ahb4_hrdata_o),
+    .ahb4_hready_o   (u_vif.ahb4_hready_o),
+    .ahb4_hresp_o    (u_vif.ahb4_hresp_o),
+    .irq             (u_vif.irq)
   );
 
-  initial begin
+  // Run the self-checking stimulus and stop when it returns.
+  initial begin : p_run_tests
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_vif.run();
     $display("Peripheral tasks AHB4 MPI PASS");
     $finish;
   end

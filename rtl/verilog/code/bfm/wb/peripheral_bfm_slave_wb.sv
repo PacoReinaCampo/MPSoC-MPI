@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the Wishbone slave pinout without a behavioral implementation.
 module peripheral_bfm_slave_wb #(
+  // Wishbone bus dimensions and interface configuration.
   parameter AW = 32,
   parameter DW = 32
 ) (
@@ -47,18 +49,19 @@ module peripheral_bfm_slave_wb #(
   input wire wb_rst_i,
 
   // WishBone Slave Interface
-  input  wire [AW  -1:0] wb_adr_i,
-  input  wire [DW  -1:0] wb_dat_i,
-  input  wire [DW/8-1:0] wb_sel_i,
-  input  wire            wb_we_i,
-  input  wire            wb_cyc_i,
-  input  wire            wb_stb_i,
-  input  wire [     2:0] wb_cti_i,
-  input  wire [     1:0] wb_bte_i,
+  input wire [AW  -1:0] wb_adr_i,
+  input wire [DW  -1:0] wb_dat_i,
+  input wire [DW/8-1:0] wb_sel_i,
+  input wire            wb_we_i,
+  input wire            wb_cyc_i,
+  input wire            wb_stb_i,
+  input wire [     2:0] wb_cti_i,
+  input wire [     1:0] wb_bte_i,
 
-  output reg  [DW  -1:0] wb_dat_o,
-  output reg             wb_ack_o,
-  output reg             wb_err_o,
-  output reg             wb_rty_o
+  // Wishbone read data and completion signals.
+  output reg [DW  -1:0] wb_dat_o,
+  output reg            wb_ack_o,
+  output reg            wb_err_o,
+  output reg            wb_rty_o
 );
 endmodule  // peripheral_bfm_slave_wb

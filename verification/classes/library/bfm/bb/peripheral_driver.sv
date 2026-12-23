@@ -38,16 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive Backbone transfers from queued requests.
 class peripheral_driver;
+  // Virtual interface used to access the Backbone signals.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Connect the interface and transaction channels used by this component.
+  function new(input mailbox#(peripheral_transaction) generator_to_driver,  // Requests from the generator.
+               input virtual peripheral_design_if vif  // Shared interface handle.
+                 );
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive queued requests in order, waiting for each transfer to finish.
   task run();
+    // Current transfer and its response.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
@@ -58,8 +65,8 @@ class peripheral_driver;
       vif.per_we   = tr.is_write ? tr.strb : 2'b00;
       @(posedge vif.mclk);
       @(negedge vif.mclk);
-      vif.per_en   = 1'b0;
-      vif.per_we   = 2'b00;
+      vif.per_en = 1'b0;
+      vif.per_we = 2'b00;
     end
   endtask
 endclass

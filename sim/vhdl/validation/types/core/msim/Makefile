@@ -49,7 +49,7 @@ build:
 	vcom -2008 -f system.vhdl.f
 
 simulate: build
-	vsim -c -do run.do work.peripheral_mpi_core_testbench
+	vsim -c -do run.do work.peripheral_mpi_core_tb
 
 clean:
 	rm -rf work osvvm transcript *.vcd vsim.wlf

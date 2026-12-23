@@ -43,29 +43,41 @@ import uvm_pkg::*;
 
 `include "peripheral_model.sv"
 
-module peripheral_uvm_testbench;
+// Connect the Backbone design to the UVM test environment.
+module peripheral_uvm_tb;
+  // Clock shared by the interface and design under test.
   bit mclk;
 
-  always #5 mclk = ~mclk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 mclk = ~mclk;
+  end
 
-  peripheral_design_if vif (mclk);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_design_if u_vif (.mclk(mclk));
 
+  // Connect the design to the signals driven and sampled by the test.
   peripheral_design #(
     .BASE_ADDR(BB_BASE_ADDR)
-  ) dut (
-    .per_dout(vif.per_dout),
-    .mclk    (vif.mclk),
-    .per_addr(vif.per_addr),
-    .per_din (vif.per_din),
-    .per_en  (vif.per_en),
-    .per_we  (vif.per_we),
-    .puc_rst (vif.puc_rst)
+  ) u_dut (
+    .per_dout(u_vif.per_dout),
+    .mclk    (u_vif.mclk),
+    .per_addr(u_vif.per_addr),
+    .per_din (u_vif.per_din),
+    .per_en  (u_vif.per_en),
+    .per_we  (u_vif.per_we),
+    .puc_rst (u_vif.puc_rst)
   );
 
-  initial begin
-    uvm_config_db#(virtual peripheral_design_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Publish the interface before starting the registered test.
+  initial begin : p_run_test
+    // Scope the shared interface configuration to the UVM root.
+    uvm_root root_handle;
+    root_handle = uvm_root::get();
+    // Share the interface with all matching components through the configuration database.
+    uvm_config_db#(virtual peripheral_design_if)::set(root_handle, "*", "vif", u_vif);
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_uvm_testbench);
+    $dumpvars(0, peripheral_uvm_tb);
     run_test("peripheral_uvm_test");
   end
 endmodule

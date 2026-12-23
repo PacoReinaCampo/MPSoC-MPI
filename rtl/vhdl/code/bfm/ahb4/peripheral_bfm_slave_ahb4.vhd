@@ -40,36 +40,44 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- AHB4 slave interface for bus functional models.
 
 entity peripheral_bfm_slave_ahb4 is
   generic (
+    -- Bus field widths in bits.
     HADDR_SIZE : integer := 32;
     HDATA_SIZE : integer := 32
-    );
+  );
   port (
     -- Global Signals
-    HCLK    : in std_logic;
-    HRESETn : in std_logic;
+    hclk    : in    std_logic;
+    hresetn : in    std_logic;
 
     -- AHB-Lite Slave Interface
-    HSEL      : in std_logic;
-    HADDR     : in std_logic_vector(HADDR_SIZE-1 downto 0);
-    HWDATA    : in std_logic_vector(HDATA_SIZE-1 downto 0);
-    HWRITE    : in std_logic;
-    HSIZE     : in std_logic_vector(2 downto 0);
-    HBURST    : in std_logic_vector(2 downto 0);
-    HPROT     : in std_logic_vector(3 downto 0);
-    HTRANS    : in std_logic_vector(1 downto 0);
-    HMASTLOCK : in std_logic;
+    hsel      : in    std_logic;
+    haddr     : in    std_logic_vector(HADDR_SIZE - 1 downto 0);
+    hwdata    : in    std_logic_vector(HDATA_SIZE - 1 downto 0);
+    hwrite    : in    std_logic;
+    hsize     : in    std_logic_vector(2 downto 0);
+    hburst    : in    std_logic_vector(2 downto 0);
+    hprot     : in    std_logic_vector(3 downto 0);
+    htrans    : in    std_logic_vector(1 downto 0);
+    hmastlock : in    std_logic;
 
-    HRDATA : out std_logic_vector(HDATA_SIZE-1 downto 0);
-    HREADY : out std_logic;
-    HRESP  : out std_logic
-    );
-end peripheral_bfm_slave_ahb4;
+    -- AHB read data, completion and response.
+    hrdata : out   std_logic_vector(HDATA_SIZE - 1 downto 0);
+    hready : out   std_logic;
+    hresp  : out   std_logic
+  );
+end entity peripheral_bfm_slave_ahb4;
+
+-- Interface stub with no bus drivers.
 
 architecture rtl of peripheral_bfm_slave_ahb4 is
+
 begin
-end rtl;
+
+end architecture rtl;

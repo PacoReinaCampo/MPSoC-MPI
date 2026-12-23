@@ -38,7 +38,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the BackBone slave pinout without a behavioral implementation.
 module peripheral_bfm_slave_bb #(
+  // BackBone bus dimensions and interface configuration.
   parameter AW = 14,
   parameter DW = 16,
   parameter WW = 2
@@ -48,11 +50,12 @@ module peripheral_bfm_slave_bb #(
   input wire puc_rst,
 
   // BackBone Bus Slave Interface
-  input  wire [AW-1:0] per_addr,
-  input  wire [DW-1:0] per_din,
-  input  wire          per_en,
-  input  wire [WW-1:0] per_we,
+  input wire [AW-1:0] per_addr,
+  input wire [DW-1:0] per_din,
+  input wire          per_en,
+  input wire [WW-1:0] per_we,
 
-  output reg  [DW-1:0] per_dout
+  // BackBone read data and completion signals.
+  output reg [DW-1:0] per_dout
 );
 endmodule  // peripheral_bfm_slave_bb

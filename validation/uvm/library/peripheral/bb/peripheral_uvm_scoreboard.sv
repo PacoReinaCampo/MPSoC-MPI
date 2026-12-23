@@ -38,33 +38,44 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check returned data against the expected values for each transaction.
 class peripheral_uvm_scoreboard extends uvm_scoreboard;
   `uvm_component_utils(peripheral_uvm_scoreboard)
 
+  // Analysis input and progress counter for received items.
   uvm_analysis_imp #(peripheral_uvm_sequence_item, peripheral_uvm_scoreboard) ap_imp;
   int checked;
 
-  function new(string name = "peripheral_uvm_scoreboard", uvm_component parent = null);
+  // Bind the component to its parent in the UVM hierarchy.
+  function new(input string name = "peripheral_uvm_scoreboard",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null  // Owning UVM component.
+                 );
     super.new(name, parent);
     ap_imp  = new("ap_imp", this);
     checked = 0;
   endfunction
 
-  function void write(peripheral_uvm_sequence_item item);
+  // Compare the observed response with the reference result.
+  function void write(
+  // Transaction published on the analysis port.
+                      input peripheral_uvm_sequence_item item);
     if (|item.we) begin
       if (item.rdata !== 16'h0000)
         `uvm_fatal("SCB", $sformatf("UVM MPI BB write at %h drove non-zero per_dout=%h", item.addr, item.rdata))
     end else begin
       if (item.rdata !== item.exp_data)
-        `uvm_fatal("SCB", $sformatf("UVM MPI BB rdata mismatch at %h: got %h expected %h", item.addr, item.rdata, item.exp_data))
+        `uvm_fatal("SCB", $sformatf(
+                   "UVM MPI BB rdata mismatch at %h: got %h expected %h", item.addr, item.rdata, item.exp_data))
     end
     checked++;
   endfunction
 
-  function void check_phase(uvm_phase phase);
+  // Check that all expected comparisons completed.
+  function void check_phase(
+  // Check phase after the final transaction.
+                            input uvm_phase phase);
     super.check_phase(phase);
-    if (checked != 21)
-      `uvm_fatal("SCB", $sformatf("Expected 21 MPI BB transactions, got %0d", checked))
+    if (checked != 21) `uvm_fatal("SCB", $sformatf("Expected 21 MPI BB transactions, got %0d", checked))
     $display("Peripheral uvm BB MPI PASS");
   endfunction
 endclass

@@ -38,27 +38,30 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the AHB4 master pinout without a behavioral implementation.
 module peripheral_bfm_master_ahb4 #(
+  // AHB4 bus dimensions and interface configuration.
   parameter HADDR_SIZE = 32,
   parameter HDATA_SIZE = 32
 ) (
   // Global Signals
-  input wire HCLK,
-  input wire HRESETn,
+  input wire hclk,
+  input wire hreset_n,
 
   // AHB-Lite Master Interface
-  output reg                  HSEL,
-  output reg [HADDR_SIZE-1:0] HADDR,
-  output reg [HDATA_SIZE-1:0] HWDATA,
-  output reg                  HWRITE,
-  output reg [           2:0] HSIZE,
-  output reg [           2:0] HBURST,
-  output reg [           3:0] HPROT,
-  output reg [           1:0] HTRANS,
-  output reg                  HMASTLOCK,
+  output reg                  hsel,
+  output reg [HADDR_SIZE-1:0] haddr,
+  output reg [HDATA_SIZE-1:0] hwdata,
+  output reg                  hwrite,
+  output reg [           2:0] hsize,
+  output reg [           2:0] hburst,
+  output reg [           3:0] hprot,
+  output reg [           1:0] htrans,
+  output reg                  hmastlock,
 
-  input wire [HDATA_SIZE-1:0] HRDATA,
-  input wire                  HREADY,
-  input wire                  HRESP
+  // AHB4 read data and completion signals.
+  input wire [HDATA_SIZE-1:0] hrdata,
+  input wire                  hready,
+  input wire                  hresp
 );
 endmodule  // peripheral_bfm_master_ahb4

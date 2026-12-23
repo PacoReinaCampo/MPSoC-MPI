@@ -39,13 +39,17 @@
 //   Stefan Wallentowitz <stefan.wallentowitz@tum.de>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Buffer flits and optionally wait for a complete packet before asserting valid.
 module peripheral_noc_buffer #(
+  // Flit width, queue capacity and packet gating mode.
   parameter FLIT_WIDTH = 32,
   parameter DEPTH      = 16,  // must be a power of 2
   parameter FULLPACKET = 0,
 
-  parameter AW = $clog2(DEPTH)  // the width of the index
+  // APB4 bus dimensions and interface configuration.
+  parameter AW = $clog2(DEPTH)
 ) (
+  // Clock and reset shared by the packet interface.
   input clk,
   input rst,
 
@@ -61,33 +65,40 @@ module peripheral_noc_buffer #(
   output                      out_valid,
   input                       out_ready,
 
+  // Length of the first complete packet when packet gating is enabled.
   output [AW : 0] packet_size
 );
 
   //////////////////////////////////////////////////////////////////////////////
-  // Constants
+  // FIFO pointers and storage
   //////////////////////////////////////////////////////////////////////////////
 
-  reg  [      AW-1:0] wr_addr;
-  reg  [      AW-1:0] rd_addr;
-  reg  [      AW : 0] rd_count;
-  wire                fifo_read;
-  wire                fifo_write;
-  wire                read_ram;
-  wire                write_through;
-  wire                write_ram;
+  // Read and write positions and the count of buffered flits.
+  reg  [AW-1:0] wr_addr;
+  reg  [AW-1:0] rd_addr;
+  reg  [AW : 0] rd_count;
+  // Choose RAM access or direct forwarding based on FIFO occupancy.
+  wire          fifo_read;
+  wire          fifo_write;
+  wire          read_ram;
+  wire          write_through;
+  wire          write_ram;
 
   // Generic dual-port, single clock memory
-  reg  [FLIT_WIDTH:0] ram               [DEPTH-1:0];
+  reg [FLIT_WIDTH:0] ram[DEPTH-1:0];
 
-  reg  [     DEPTH:0] data_last_buf;
-  wire [     DEPTH:0] data_last_shifted;
+  // Retain packet boundary markers for the occupied FIFO entries.
+  reg  [DEPTH:0] data_last_buf;
+  // Align the boundary history to the current read position.
+  wire [DEPTH:0] data_last_shifted;
 
   //////////////////////////////////////////////////////////////////////////////
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
-  function logic [AW:0] find_first_one(input logic [DEPTH:0] data);
+  // Search from the oldest end for the first packet boundary.
+  function logic [AW:0] find_first_one(
+    input logic [DEPTH:0] data  /* Packet boundary history aligned with the read position. */);
     for (int i = DEPTH; i >= 0; i--) begin
       if (data[i]) begin
         return i;
@@ -101,7 +112,7 @@ module peripheral_noc_buffer #(
   //////////////////////////////////////////////////////////////////////////////
 
   // Ensure that parameters are set to allowed values
-  initial begin
+  initial begin : p_check_depth
     if ((1 << $clog2(DEPTH)) != DEPTH) begin
       $fatal("noc_buffer: the DEPTH must be a power of two.");
     end
@@ -116,7 +127,7 @@ module peripheral_noc_buffer #(
   assign write_ram     = fifo_write & ~write_through;
 
   // Address logic
-  always @(posedge clk) begin
+  always @(posedge clk) begin : p_fifo_pointers
     if (rst) begin
       wr_addr  <= 'b0;
       rd_addr  <= 'b0;
@@ -138,15 +149,15 @@ module peripheral_noc_buffer #(
     end
   end
 
-  // Write
-  always @(posedge clk) begin
+  // Write the flit and its packet boundary bit to the same entry.
+  always @(posedge clk) begin : p_write_memory
     if (write_ram) begin
       ram[wr_addr] <= {in_last, in_flit};
     end
   end
 
-  // Read
-  always @(posedge clk) begin
+  // Use the incoming flit directly when the output register can accept it.
+  always @(posedge clk) begin : p_read_or_bypass
     if (read_ram) begin
       out_flit <= ram[rd_addr][0+:FLIT_WIDTH];
       out_last <= ram[rd_addr][FLIT_WIDTH];
@@ -157,8 +168,10 @@ module peripheral_noc_buffer #(
   end
 
   generate
-    if (FULLPACKET != 0) begin
-      always @(posedge clk) begin
+    // Wait for the last flit before exposing a packet to the reader.
+    if (FULLPACKET != 0) begin : gen_complete_packets
+      // Shift the packet boundary history only on an accepted write.
+      always @(posedge clk) begin : p_packet_boundaries
         if (rst) begin
           data_last_buf <= 0;
         end else if (fifo_write) begin
@@ -169,9 +182,9 @@ module peripheral_noc_buffer #(
       // Extra logic to get the packet size in a stable manner
       assign data_last_shifted = data_last_buf << DEPTH + 1 - rd_count;
 
-      assign out_valid         = (rd_count > 0) & |data_last_shifted;
-      assign packet_size       = DEPTH + 1 - find_first_one(data_last_shifted);
-    end else begin
+      assign out_valid   = (rd_count > 0) & |data_last_shifted;
+      assign packet_size = DEPTH + 1 - find_first_one(data_last_shifted);
+    end else begin : gen_stream_flits  // Stream flits without waiting for the end marker.
       assign out_valid   = rd_count > 0;
       assign packet_size = 0;
     end

@@ -38,14 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check returned data against the expected values for each transaction.
 class peripheral_scoreboard;
+  // Queue of completed operations waiting for comparison.
   mailbox #(peripheral_transaction) mon2scb;
 
-  function new(mailbox #(peripheral_transaction) mon2scb);
+  // Attach the queue used to receive completed observations.
+  function new(
+  // Mailbox for completed observations.
+               input mailbox#(peripheral_transaction) mon2scb);
     this.mon2scb = mon2scb;
   endfunction
 
-  task run(int count);
+  // Check each read against its expected data.
+  task run(
+  // Number of transfers to process.
+           input int count);
+    // Current transfer and its response.
     peripheral_transaction tr;
     for (int i = 0; i < count; i++) begin
       mon2scb.get(tr);

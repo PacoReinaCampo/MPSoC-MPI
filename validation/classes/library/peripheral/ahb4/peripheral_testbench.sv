@@ -42,35 +42,44 @@
 
 import peripheral_ahb4_pkg::*;
 
-module peripheral_testbench;
+// Connect the AHB design to the class-based test environment.
+module peripheral_tb;
+  // Clock shared by the interface and design under test.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_design_if u_vif (.clk(clk));
 
-  peripheral_design dut (
-    .clk             (vif.clk),
-    .rst             (vif.rst),
-    .ahb4_hsel_i     (vif.ahb4_hsel_i),
-    .ahb4_haddr_i    (vif.ahb4_haddr_i),
-    .ahb4_hwdata_i   (vif.ahb4_hwdata_i),
-    .ahb4_hwrite_i   (vif.ahb4_hwrite_i),
-    .ahb4_hsize_i    (vif.ahb4_hsize_i),
-    .ahb4_hburst_i   (vif.ahb4_hburst_i),
-    .ahb4_hprot_i    (vif.ahb4_hprot_i),
-    .ahb4_htrans_i   (vif.ahb4_htrans_i),
-    .ahb4_hmastlock_i(vif.ahb4_hmastlock_i),
-    .ahb4_hrdata_o   (vif.ahb4_hrdata_o),
-    .ahb4_hready_o   (vif.ahb4_hready_o),
-    .ahb4_hresp_o    (vif.ahb4_hresp_o),
-    .irq             (vif.irq)
+  // Connect the design to the signals driven and sampled by the test.
+  peripheral_design u_dut (
+    .clk             (u_vif.clk),
+    .rst             (u_vif.rst),
+    .ahb4_hsel_i     (u_vif.ahb4_hsel_i),
+    .ahb4_haddr_i    (u_vif.ahb4_haddr_i),
+    .ahb4_hwdata_i   (u_vif.ahb4_hwdata_i),
+    .ahb4_hwrite_i   (u_vif.ahb4_hwrite_i),
+    .ahb4_hsize_i    (u_vif.ahb4_hsize_i),
+    .ahb4_hburst_i   (u_vif.ahb4_hburst_i),
+    .ahb4_hprot_i    (u_vif.ahb4_hprot_i),
+    .ahb4_htrans_i   (u_vif.ahb4_htrans_i),
+    .ahb4_hmastlock_i(u_vif.ahb4_hmastlock_i),
+    .ahb4_hrdata_o   (u_vif.ahb4_hrdata_o),
+    .ahb4_hready_o   (u_vif.ahb4_hready_o),
+    .ahb4_hresp_o    (u_vif.ahb4_hresp_o),
+    .irq             (u_vif.irq)
   );
 
-  peripheral_test t1 (vif);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_test u_test (.vif(u_vif));
 
-  initial begin
+  // Trace the testbench hierarchy from the start of simulation.
+  initial begin : p_trace
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

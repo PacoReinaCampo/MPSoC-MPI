@@ -40,11 +40,14 @@
 
 import peripheral_tl_pkg::*;
 
+// Connect the TileLink test interface to the MPI peripheral.
 module peripheral_design #(
+  // Flit width in bits, FIFO depth and endpoint configuration.
   parameter NOC_FLIT_WIDTH = 32,
   parameter SIZE           = 16,
   parameter N              = 1
 ) (
+  // TileLink clock and bus interface signals.
   input  logic        clk,
   input  logic        rst,
   input  logic [ 2:0] tl_a_opcode_i,
@@ -70,16 +73,18 @@ module peripheral_design #(
   output logic        irq
 );
 
+  // Return outgoing packet data to the receive path for loopback checks.
   logic [N*NOC_FLIT_WIDTH-1:0] noc_loop_flit;
   logic [N               -1:0] noc_loop_last;
   logic [N               -1:0] noc_loop_valid;
   logic [N               -1:0] noc_loop_ready;
 
+  // Route the stimulus to the selected design and collect its outputs.
   peripheral_mpi_tl #(
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
     .SIZE          (SIZE),
     .N             (N)
-  ) dut (
+  ) u_dut (
     .clk(clk),
     .rst(rst),
 

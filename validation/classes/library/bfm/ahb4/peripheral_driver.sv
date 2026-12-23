@@ -38,16 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive AHB transfers from queued requests.
 class peripheral_driver;
+  // Virtual interface used to access the AHB signals.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) generator_to_driver;
 
-  function new(mailbox #(peripheral_transaction) generator_to_driver, virtual peripheral_design_if vif);
+  // Connect the interface and transaction channels used by this component.
+  function new(input mailbox#(peripheral_transaction) generator_to_driver,  // Requests from the generator.
+               input virtual peripheral_design_if vif  // Shared interface handle.
+                 );
     this.generator_to_driver = generator_to_driver;
-    this.vif = vif;
+    this.vif                 = vif;
   endfunction
 
+  // Drive queued requests in order, waiting for each transfer to finish.
   task run();
+    // Current transfer and its response.
     peripheral_transaction tr;
     forever begin
       generator_to_driver.get(tr);
@@ -57,8 +64,7 @@ class peripheral_driver;
       vif.haddr  = tr.addr;
       vif.htrans = HTRANS_NONSEQ;
       vif.hwrite = tr.is_write;
-      vif.hsize  = (tr.strb == 4'b0001) ? HSIZE_BYTE :
-                   (tr.strb == 4'b0011) ? HSIZE_HWORD : HSIZE_WORD;
+      vif.hsize  = (tr.strb == 4'b0001) ? HSIZE_BYTE : (tr.strb == 4'b0011) ? HSIZE_HWORD : HSIZE_WORD;
       vif.hready = vif.hreadyout;
       @(posedge vif.hclk);
 

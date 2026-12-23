@@ -38,6 +38,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Import AXI4 definitions before including dependent test components.
 import peripheral_axi4_pkg::*;
 
 `include "peripheral_interface.sv"

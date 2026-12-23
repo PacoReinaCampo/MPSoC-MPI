@@ -39,39 +39,48 @@
 //   Stefan Wallentowitz <stefan.wallentowitz@tum.de>
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the APB4 bus to the MPI network interface.
 module peripheral_mpi_apb4 #(
+  // APB4 bus dimensions and interface configuration.
   parameter PADDR_SIZE = 32,
   parameter PDATA_SIZE = 32,
 
+  // Flit width in bits, FIFO depth and endpoint configuration.
   parameter NOC_FLIT_WIDTH = 32,
   parameter SIZE           = 16,
   parameter N              = 1
 ) (
+  // APB4 clock and bus interface signals.
   input clk,
   input rst,
 
+  // Transmit flits and end markers on valid and ready together.
   output [N*NOC_FLIT_WIDTH-1:0] noc_out_flit,
   output [N               -1:0] noc_out_last,
   output [N               -1:0] noc_out_valid,
   input  [N               -1:0] noc_out_ready,
 
+  // Accept an incoming flit only when both sides complete the handshake.
   input  [N*NOC_FLIT_WIDTH-1:0] noc_in_flit,
   input  [N               -1:0] noc_in_last,
   input  [N               -1:0] noc_in_valid,
   output [N               -1:0] noc_in_ready,
 
-  input                       apb4_psel_i,
-  input                       apb4_penable_i,
-  input  [PADDR_SIZE    -1:0] apb4_paddr_i,
-  input                       apb4_pwrite_i,
-  input  [PDATA_SIZE    -1:0] apb4_pwdata_i,
-  input  [PDATA_SIZE/8  -1:0] apb4_pstrb_i,
-  input  [               2:0] apb4_pprot_i,
+  // APB4 address, data and transfer controls.
+  input                      apb4_psel_i,
+  input                      apb4_penable_i,
+  input [PADDR_SIZE    -1:0] apb4_paddr_i,
+  input                      apb4_pwrite_i,
+  input [PDATA_SIZE    -1:0] apb4_pwdata_i,
+  input [PDATA_SIZE/8  -1:0] apb4_pstrb_i,
+  input [               2:0] apb4_pprot_i,
 
+  // APB4 read data and completion signals.
   output [PDATA_SIZE    -1:0] apb4_prdata_o,
   output                      apb4_pready_o,
   output                      apb4_pslverr_o,
 
+  // Interrupt request for software service.
   output irq
 );
 
@@ -100,11 +109,12 @@ module peripheral_mpi_apb4 #(
   assign apb4_pready_o  = bus_ack | bus_err;
   assign apb4_pslverr_o = bus_err;
 
+  // Connect decoded bus accesses to the endpoint bank.
   peripheral_mpi_buffer #(
     .NOC_FLIT_WIDTH(NOC_FLIT_WIDTH),
     .SIZE          (SIZE),
     .N             (N)
-  ) mpi_buffer (
+  ) u_mpi_buffer (
     .clk(clk),
     .rst(rst),
 

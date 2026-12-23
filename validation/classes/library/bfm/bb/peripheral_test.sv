@@ -38,18 +38,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Reset the Backbone bus and start the class-based test.
 module peripheral_test (
+  // Bus interface passed to the environment.
   peripheral_design_if vif
 );
+  // Test environment shared by the stimulus and checking threads.
   peripheral_environment environment;
 
-  initial begin
+  // Create the environment and reset the bus before applying stimulus.
+  initial begin : p_run_test
     environment = new(vif);
     apply_reset();
     environment.agent.generator.count = 8;
     environment.run();
   end
 
+  // Hold reset while driving the bus to its idle state.
   task apply_reset();
     vif.puc_rst  = 1'b1;
     vif.per_addr = '0;
@@ -57,7 +62,7 @@ module peripheral_test (
     vif.per_en   = 1'b0;
     vif.per_we   = 2'b00;
     repeat (3) @(negedge vif.mclk);
-    vif.puc_rst  = 1'b0;
+    vif.puc_rst = 1'b0;
     @(negedge vif.mclk);
   endtask
 endmodule

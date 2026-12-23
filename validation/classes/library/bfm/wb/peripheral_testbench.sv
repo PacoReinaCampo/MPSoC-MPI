@@ -42,34 +42,43 @@
 
 import peripheral_wb_pkg::*;
 
-module peripheral_testbench;
+// Connect the Wishbone design to the class-based test environment.
+module peripheral_tb;
+  // Clock shared by the interface and design under test.
   bit wb_clk_i;
 
-  always #5 wb_clk_i = ~wb_clk_i;
+  // Toggle the bus clock every five simulation time units.
+  always begin : p_clock
+    #5 wb_clk_i = ~wb_clk_i;
+  end
 
-  peripheral_design_if vif (wb_clk_i);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_design_if u_vif (.wb_clk_i(wb_clk_i));
 
-  peripheral_design dut (
-    .wb_clk_i(vif.wb_clk_i),
-    .wb_rst_i(vif.wb_rst_i),
-    .wb_adr_i(vif.wb_adr_i),
-    .wb_dat_i(vif.wb_dat_i),
-    .wb_sel_i(vif.wb_sel_i),
-    .wb_we_i (vif.wb_we_i),
-    .wb_cyc_i(vif.wb_cyc_i),
-    .wb_stb_i(vif.wb_stb_i),
-    .wb_cti_i(vif.wb_cti_i),
-    .wb_bte_i(vif.wb_bte_i),
-    .wb_dat_o(vif.wb_dat_o),
-    .wb_ack_o(vif.wb_ack_o),
-    .wb_err_o(vif.wb_err_o),
-    .wb_rty_o(vif.wb_rty_o)
+  // Connect the design to the signals driven and sampled by the test.
+  peripheral_design u_dut (
+    .wb_clk_i(u_vif.wb_clk_i),
+    .wb_rst_i(u_vif.wb_rst_i),
+    .wb_adr_i(u_vif.wb_adr_i),
+    .wb_dat_i(u_vif.wb_dat_i),
+    .wb_sel_i(u_vif.wb_sel_i),
+    .wb_we_i (u_vif.wb_we_i),
+    .wb_cyc_i(u_vif.wb_cyc_i),
+    .wb_stb_i(u_vif.wb_stb_i),
+    .wb_cti_i(u_vif.wb_cti_i),
+    .wb_bte_i(u_vif.wb_bte_i),
+    .wb_dat_o(u_vif.wb_dat_o),
+    .wb_ack_o(u_vif.wb_ack_o),
+    .wb_err_o(u_vif.wb_err_o),
+    .wb_rty_o(u_vif.wb_rty_o)
   );
 
-  peripheral_test t1 (vif);
+  // Expose one interface instance to both stimulus and observation.
+  peripheral_test u_test (.vif(u_vif));
 
-  initial begin
+  // Trace the testbench hierarchy from the start of simulation.
+  initial begin : p_trace
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
+    $dumpvars(0, peripheral_tb);
   end
 endmodule

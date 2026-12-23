@@ -40,34 +40,42 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- APB4 master interface for bus functional models.
 
 entity peripheral_bfm_master_apb4 is
   generic (
+    -- Bus field widths in bits.
     PADDR_SIZE : integer := 32;
     PDATA_SIZE : integer := 32
-    );
+  );
   port (
     -- Global Signals
-    PCLK    : in std_logic;
-    PRESETn : in std_logic;
+    pclk    : in    std_logic;
+    presetn : in    std_logic;
 
     -- APB4 Master Interface
-    PSEL    : out std_logic;
-    PENABLE : out std_logic;
-    PADDR   : out std_logic_vector(PADDR_SIZE-1 downto 0);
-    PWRITE  : out std_logic;
-    PWDATA  : out std_logic_vector(PDATA_SIZE-1 downto 0);
-    PSTRB   : out std_logic_vector(PDATA_SIZE/8-1 downto 0);
-    PPROT   : out std_logic_vector(2 downto 0);
+    psel    : out   std_logic;
+    penable : out   std_logic;
+    paddr   : out   std_logic_vector(PADDR_SIZE - 1 downto 0);
+    pwrite  : out   std_logic;
+    pwdata  : out   std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pstrb   : out   std_logic_vector(PDATA_SIZE / 8 - 1 downto 0);
+    pprot   : out   std_logic_vector(2 downto 0);
 
-    PRDATA  : in std_logic_vector(PDATA_SIZE-1 downto 0);
-    PREADY  : in std_logic;
-    PSLVERR : in std_logic
-    );
-end peripheral_bfm_master_apb4;
+    -- APB completion, read data and error response.
+    prdata  : in    std_logic_vector(PDATA_SIZE - 1 downto 0);
+    pready  : in    std_logic;
+    pslverr : in    std_logic
+  );
+end entity peripheral_bfm_master_apb4;
+
+-- Interface stub with no bus drivers.
 
 architecture rtl of peripheral_bfm_master_apb4 is
+
 begin
-end rtl;
+
+end architecture rtl;

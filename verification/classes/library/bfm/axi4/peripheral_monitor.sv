@@ -38,21 +38,29 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture completed bus transfers for checking.
 class peripheral_monitor;
+  // Virtual interface used to access the AXI4 signals.
   virtual peripheral_design_if vif;
   mailbox #(peripheral_transaction) monitor_to_scoreboard;
 
-  function new(mailbox #(peripheral_transaction) monitor_to_scoreboard, virtual peripheral_design_if vif);
+  // Connect the interface and transaction channels used by this component.
+  function new(input mailbox#(peripheral_transaction) monitor_to_scoreboard,  // Observations sent to the checker.
+               input virtual peripheral_design_if vif  // Shared interface handle.
+                 );
     this.monitor_to_scoreboard = monitor_to_scoreboard;
-    this.vif = vif;
+    this.vif                   = vif;
   endfunction
 
+  // Sample requests and responses at transfer completion.
   task run();
+    // Transaction assembled from the sampled bus signals.
     peripheral_transaction obs;
     forever begin
       @(posedge vif.aclk);
       if (vif.aresetn) begin
         if (vif.awvalid && vif.awready) begin
+          // Hold request fields until the response is observed.
           logic [31:0] cap_addr;
           logic [31:0] cap_wdata;
           logic [ 3:0] cap_wstrb;
@@ -63,7 +71,7 @@ class peripheral_monitor;
           cap_wstrb = vif.wstrb;
           @(posedge vif.aclk);
           while (!(vif.bvalid && vif.bready)) @(posedge vif.aclk);
-          obs = new();
+          obs          = new();
           obs.addr     = cap_addr;
           obs.is_write = 1'b1;
           obs.strb     = cap_wstrb;
@@ -72,11 +80,12 @@ class peripheral_monitor;
           obs.err      = (vif.bresp != AXI_RESPONSE_OKAY);
           monitor_to_scoreboard.put(obs);
         end else if (vif.arvalid && vif.arready) begin
+          // Hold request fields until the response is observed.
           logic [31:0] cap_addr;
           cap_addr = vif.araddr;
           @(posedge vif.aclk);
           while (!(vif.rvalid && vif.rready)) @(posedge vif.aclk);
-          obs = new();
+          obs          = new();
           obs.addr     = cap_addr;
           obs.is_write = 1'b0;
           obs.strb     = 4'b1111;

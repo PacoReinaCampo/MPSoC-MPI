@@ -42,42 +42,50 @@
 
 import peripheral_tl_pkg::*;
 
-module peripheral_testbench;
+// Run the protocol checks through a shared bus interface.
+module peripheral_tb;
+  // Free-running clock shared by the test driver and the design.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always #5 begin : p_clock
+    clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Share clocked stimulus and sampled outputs with the driver tasks.
+  peripheral_design_if u_vif (clk);
 
-  peripheral_design dut (
-    .clk      (vif.clk),
-    .rst_n    (vif.rst_n),
-    .a_valid  (vif.a_valid),
-    .a_ready  (vif.a_ready),
-    .a_opcode (vif.a_opcode),
-    .a_param  (vif.a_param),
-    .a_size   (vif.a_size),
-    .a_source (vif.a_source),
-    .a_address(vif.a_address),
-    .a_mask   (vif.a_mask),
-    .a_data   (vif.a_data),
-    .a_corrupt(vif.a_corrupt),
-    .d_valid  (vif.d_valid),
-    .d_ready  (vif.d_ready),
-    .d_opcode (vif.d_opcode),
-    .d_param  (vif.d_param),
-    .d_size   (vif.d_size),
-    .d_source (vif.d_source),
-    .d_sink   (vif.d_sink),
-    .d_denied (vif.d_denied),
-    .d_data   (vif.d_data),
-    .d_corrupt(vif.d_corrupt)
+  // Route the stimulus to the selected design and collect its outputs.
+  peripheral_design u_dut (
+    .clk      (u_vif.clk),
+    .rst_n    (u_vif.rst_n),
+    .a_valid  (u_vif.a_valid),
+    .a_ready  (u_vif.a_ready),
+    .a_opcode (u_vif.a_opcode),
+    .a_param  (u_vif.a_param),
+    .a_size   (u_vif.a_size),
+    .a_source (u_vif.a_source),
+    .a_address(u_vif.a_address),
+    .a_mask   (u_vif.a_mask),
+    .a_data   (u_vif.a_data),
+    .a_corrupt(u_vif.a_corrupt),
+    .d_valid  (u_vif.d_valid),
+    .d_ready  (u_vif.d_ready),
+    .d_opcode (u_vif.d_opcode),
+    .d_param  (u_vif.d_param),
+    .d_size   (u_vif.d_size),
+    .d_source (u_vif.d_source),
+    .d_sink   (u_vif.d_sink),
+    .d_denied (u_vif.d_denied),
+    .d_data   (u_vif.d_data),
+    .d_corrupt(u_vif.d_corrupt)
   );
 
-  initial begin
+  // Run the self-checking stimulus and stop when it returns.
+  initial begin : p_run_tests
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_vif.run();
     $display("Peripheral tasks TL template PASS");
     $finish;
   end

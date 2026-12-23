@@ -42,31 +42,39 @@
 
 import peripheral_wb_pkg::*;
 
-module peripheral_testbench;
+// Run the protocol checks through a shared bus interface.
+module peripheral_tb;
+  // Free-running clock shared by the test driver and the design.
   bit clk;
 
-  always #5 clk = ~clk;
+  // Toggle the bus clock every five simulation time units.
+  always #5 begin : p_clock
+    clk = ~clk;
+  end
 
-  peripheral_design_if vif (clk);
+  // Share clocked stimulus and sampled outputs with the driver tasks.
+  peripheral_design_if u_vif (clk);
 
-  peripheral_design dut (
-    .clk     (vif.clk),
-    .rst     (vif.rst),
-    .wb_adr_i(vif.wb_adr_i),
-    .wb_we_i (vif.wb_we_i),
-    .wb_cyc_i(vif.wb_cyc_i),
-    .wb_stb_i(vif.wb_stb_i),
-    .wb_dat_i(vif.wb_dat_i),
-    .wb_dat_o(vif.wb_dat_o),
-    .wb_ack_o(vif.wb_ack_o),
-    .wb_err_o(vif.wb_err_o),
-    .irq     (vif.irq)
+  // Route the stimulus to the selected design and collect its outputs.
+  peripheral_design u_dut (
+    .clk     (u_vif.clk),
+    .rst     (u_vif.rst),
+    .wb_adr_i(u_vif.wb_adr_i),
+    .wb_we_i (u_vif.wb_we_i),
+    .wb_cyc_i(u_vif.wb_cyc_i),
+    .wb_stb_i(u_vif.wb_stb_i),
+    .wb_dat_i(u_vif.wb_dat_i),
+    .wb_dat_o(u_vif.wb_dat_o),
+    .wb_ack_o(u_vif.wb_ack_o),
+    .wb_err_o(u_vif.wb_err_o),
+    .irq     (u_vif.irq)
   );
 
-  initial begin
+  // Run the self-checking stimulus and stop when it returns.
+  initial begin : p_run_tests
     $dumpfile("dump.vcd");
-    $dumpvars(0, peripheral_testbench);
-    vif.run();
+    $dumpvars(0, peripheral_tb);
+    u_vif.run();
     $display("Peripheral tasks WB MPI PASS");
     $finish;
   end

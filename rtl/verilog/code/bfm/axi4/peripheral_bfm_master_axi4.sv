@@ -38,10 +38,11 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the AXI4 master pinout without a behavioral implementation.
 module peripheral_bfm_master_axi4 (
   // Global Signals
   input wire aclk,
-  input wire aresetn,  // Active LOW
+  input wire aresetn, // Active LOW
 
   // Write Address Channel
   output reg  [ 3:0] awid,     // Address Write ID
@@ -64,10 +65,10 @@ module peripheral_bfm_master_axi4 (
   input  wire        wready,  // Write Ready
 
   // Write Response Channel
-  input  wire [ 3:0] bid,     // Response ID
-  input  wire [ 1:0] bresp,   // Write Response
-  input  wire        bvalid,  // Write Response Valid
-  output reg         bready,  // Response Ready
+  input  wire [3:0] bid,     // Response ID
+  input  wire [1:0] bresp,   // Write Response
+  input  wire       bvalid,  // Write Response Valid
+  output reg        bready,  // Response Ready
 
   // Read Address Channel
   output reg  [ 3:0] arid,     // Read Address ID
@@ -81,11 +82,11 @@ module peripheral_bfm_master_axi4 (
   input  wire        arready,  // Read Address Ready
 
   // Read Data Channel
-  input  wire [ 3:0] rid,      // Read ID
-  input  wire [31:0] rdata,    // Read Data
-  input  wire [ 1:0] rresp,    // Read Response
-  input  wire        rlast,    // Read Last
-  input  wire        rvalid,   // Read Valid
-  output reg         rready    // Read Ready
+  input  wire [ 3:0] rid,     // Read ID
+  input  wire [31:0] rdata,   // Read Data
+  input  wire [ 1:0] rresp,   // Read Response
+  input  wire        rlast,   // Read Last
+  input  wire        rvalid,  // Read Valid
+  output reg         rready   // Read Ready
 );
 endmodule  // peripheral_bfm_master_axi4

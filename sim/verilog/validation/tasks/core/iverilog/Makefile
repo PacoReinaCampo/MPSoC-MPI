@@ -45,7 +45,7 @@
 all: build simulate
 
 build:
-	iverilog -g2012 -s peripheral_mpi_core_testbench -o system.vvp -f system.s
+	iverilog -g2012 -s peripheral_mpi_core_tb -o system.vvp -f system.s
 
 simulate: build
 	vvp system.vvp
